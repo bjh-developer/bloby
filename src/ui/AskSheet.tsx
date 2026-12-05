@@ -94,7 +94,7 @@ export default function AskSheet({ onClose, onResult }: AskSheetProps) {
   const [phase, setPhase] = useState<"input" | "reading" | "pick" | "napping">("input");
   const [parsed, setParsed] = useState<ParsedRequest | null>(null);
   const [pickedDate, setPickedDate] = useState<string>(() => weekDays[1]?.iso ?? weekDays[0]?.iso ?? "2026-12-12");
-  const [pickedTime, setPickedTime] = useState<string>("14:00");
+  const [pickedTime, setPickedTime] = useState<string>("12:00");
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
@@ -258,6 +258,8 @@ export default function AskSheet({ onClose, onResult }: AskSheetProps) {
       }
       if (result.startTime && /^\d{2}:\d{2}$/.test(result.startTime)) {
         setPickedTime(result.startTime);
+      } else {
+        setPickedTime("12:00");
       }
       setPhase("pick");
     } catch {
@@ -322,7 +324,9 @@ export default function AskSheet({ onClose, onResult }: AskSheetProps) {
         {phase === "pick" && parsed && (
           <div className="stack-16">
             <p className="pick-summary">
-              {parsed.summary || "this request"} ({parsed.durationMinutes || 60} min) had no clear day or time.
+              {!parsed.summary.trim() || /^unclear/i.test(parsed.summary.trim())
+                ? "couldn't tell when this is. pick a day and time?"
+                : `${parsed.summary.trim().toLowerCase()} has no day or time yet. pick one?`}
             </p>
 
             <div>
@@ -360,7 +364,7 @@ export default function AskSheet({ onClose, onResult }: AskSheetProps) {
               disabled={!pickedDate || !pickedTime}
               onClick={handleConfirmPick}
             >
-              check battery
+              check
             </button>
           </div>
         )}

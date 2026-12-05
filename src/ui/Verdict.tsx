@@ -441,7 +441,7 @@ export default function VerdictScreen({
 
         {replyError && (
           <div className="stack-12">
-            <p className="reply-placeholder">bloby is napping. couldn't write replies.</p>
+            <p className="reply-placeholder">bloby is napping, couldn't write replies</p>
             <button
               type="button"
               className="btn-secondary"

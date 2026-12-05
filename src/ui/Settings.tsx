@@ -33,7 +33,7 @@ export default function Settings({ onClose }: SettingsProps) {
       },
       onError: () => {
         setCalendarLoading(false);
-        setCalendarError("couldn't read your calendar, using the demo week");
+        setCalendarError("couldn't reach your calendar, using the demo week");
         onClose();
       },
     });
