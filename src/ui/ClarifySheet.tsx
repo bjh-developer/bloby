@@ -43,8 +43,8 @@ export default function ClarifySheet({ parsed, onClose, onConfirm }: ClarifyShee
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet-panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="which day ah">
         <div className="sheet-header">
-          <h2 className="sheet-title">which day ah?</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="close">
+          <h2 className="sheet-title">Which day ah?</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
               <line x1="6" y1="6" x2="18" y2="18" />
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -55,12 +55,12 @@ export default function ClarifySheet({ parsed, onClose, onConfirm }: ClarifyShee
         <div className="stack-16">
           <p className="pick-summary">
             {!parsed.summary.trim() || /^unclear/i.test(parsed.summary.trim())
-              ? "couldn't tell when this is. pick a day and time?"
-              : `${parsed.summary.trim().toLowerCase()} has no day or time yet. pick one?`}
+              ? "Couldn't tell when this is. Pick a day and time?"
+              : `${parsed.summary.trim().charAt(0).toUpperCase() + parsed.summary.trim().slice(1)} has no day or time yet. Pick one?`}
           </p>
 
           <div>
-            <p className="field-label">day</p>
+            <p className="field-label">Day</p>
             <div className="chip-grid">
               {weekDays.map((day) => (
                 <button
@@ -69,7 +69,7 @@ export default function ClarifySheet({ parsed, onClose, onConfirm }: ClarifyShee
                   className={`day-chip${pickedDate === day.iso ? " is-selected" : ""}`}
                   onClick={() => setPickedDate(day.iso)}
                 >
-                  {day.shortDay} {day.iso.slice(8)}
+                  {day.shortDay.charAt(0).toUpperCase() + day.shortDay.slice(1)} {day.iso.slice(8)}
                 </button>
               ))}
             </div>
@@ -77,7 +77,7 @@ export default function ClarifySheet({ parsed, onClose, onConfirm }: ClarifyShee
 
           <div>
             <label className="field-label" htmlFor="pick-time">
-              start time
+              Start time
             </label>
             <input
               id="pick-time"
@@ -94,7 +94,7 @@ export default function ClarifySheet({ parsed, onClose, onConfirm }: ClarifyShee
             disabled={!pickedDate || !pickedTime}
             onClick={handleConfirm}
           >
-            check
+            Check
           </button>
         </div>
       </div>

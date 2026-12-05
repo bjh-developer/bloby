@@ -88,7 +88,7 @@ export default function AttachSheet({ onClose, onSubmit }: AttachSheetProps) {
       const processed = await Promise.all(files.slice(0, remaining).map(downscaleImage));
       setImages((prev) => [...prev, ...processed].slice(0, MAX_IMAGES));
     } catch {
-      setNote("couldn't read that image");
+      setNote("Couldn't read that image");
     }
   };
 
@@ -102,7 +102,7 @@ export default function AttachSheet({ onClose, onSubmit }: AttachSheetProps) {
       const mimeType = file.type || "audio/mpeg";
       setAudio({ label: file.name || "voice note", part: { mimeType, data } });
     } catch {
-      setNote("couldn't read that voice note");
+      setNote("Couldn't read that voice note");
     }
   };
 
@@ -121,8 +121,8 @@ export default function AttachSheet({ onClose, onSubmit }: AttachSheetProps) {
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet-panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="upload screenshot or voice note">
         <div className="sheet-header">
-          <h2 className="sheet-title">upload</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="close">
+          <h2 className="sheet-title">Upload</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
               <line x1="6" y1="6" x2="18" y2="18" />
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -150,8 +150,8 @@ export default function AttachSheet({ onClose, onSubmit }: AttachSheetProps) {
               </svg>
               <span>
                 {images.length === 0
-                  ? "upload screenshots (up to 3)"
-                  : `add more screenshots (${images.length}/${MAX_IMAGES})`}
+                  ? "Upload screenshots (up to 3)"
+                  : `Add more screenshots (${images.length}/${MAX_IMAGES})`}
               </span>
               <input
                 type="file"
@@ -199,7 +199,7 @@ export default function AttachSheet({ onClose, onSubmit }: AttachSheetProps) {
                 <circle cx="6" cy="18" r="3" />
                 <circle cx="18" cy="16" r="3" />
               </svg>
-              <span>{audio ? `voice note: ${audio.label}` : "upload pre-recorded voice note"}</span>
+              <span>{audio ? `Voice note: ${audio.label}` : "Upload pre-recorded voice note"}</span>
               <input type="file" accept="audio/*" onChange={handleAudioFile} hidden />
             </label>
 
@@ -210,9 +210,9 @@ export default function AttachSheet({ onClose, onSubmit }: AttachSheetProps) {
                   type="button"
                   className="audio-remove"
                   onClick={() => setAudio(null)}
-                  aria-label="remove voice note"
+                  aria-label="Remove voice note"
                 >
-                  remove
+                  Remove
                 </button>
               </div>
             )}
@@ -221,7 +221,7 @@ export default function AttachSheet({ onClose, onSubmit }: AttachSheetProps) {
           {note && <p className="inline-note">{note}</p>}
 
           <button type="button" className="btn-primary" disabled={!canSubmit} onClick={handleSend}>
-            check
+            Check
           </button>
         </div>
       </div>

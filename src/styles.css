@@ -1638,3 +1638,35 @@ button {
   color: var(--text2);
   text-align: center;
 }
+
+/* Small vertical battery bar in This week chips */
+.mini-batt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.mini-batt-cap {
+  width: 8px;
+  height: 3px;
+  border-radius: 2px 2px 0 0;
+  background: rgba(43, 34, 51, 0.22);
+}
+
+.mini-batt-track {
+  width: 16px;
+  height: 32px;
+  border-radius: 5px;
+  background: var(--surface);
+  border: 1.5px solid rgba(43, 34, 51, 0.16);
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+}
+
+.mini-batt-fill {
+  width: 100%;
+  border-radius: 3px;
+  transition: height 0.3s ease-out;
+}

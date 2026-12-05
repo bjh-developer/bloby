@@ -35,7 +35,7 @@ export default function Settings({ onClose }: SettingsProps) {
       },
       onError: () => {
         setCalendarLoading(false);
-        setCalendarError("couldn't reach google calendar, using the demo week");
+        setCalendarError("Couldn't reach Google Calendar, using the demo week");
         onClose();
       },
     });
@@ -60,21 +60,21 @@ export default function Settings({ onClose }: SettingsProps) {
 
   const handleDisconnect = () => {
     useDemoWeek();
-    setNotice("disconnected, using demo week");
+    setNotice("Disconnected, using demo week");
   };
 
   const handleReset = () => {
-    if (!window.confirm("reset the demo week and what bloby learned?")) return;
+    if (!window.confirm("Reset the demo week and what Bloby learned?")) return;
     resetDemo();
-    setNotice("demo state restored");
+    setNotice("Demo state restored");
   };
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet-panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="settings">
         <div className="sheet-header">
-          <h2 className="sheet-title">settings</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="close settings">
+          <h2 className="sheet-title">Settings</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close settings">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
               <line x1="6" y1="6" x2="18" y2="18" />
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -100,17 +100,17 @@ export default function Settings({ onClose }: SettingsProps) {
                   >
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
-                  <span>calendar connected</span>
+                  <span>Calendar connected</span>
                 </span>
                 <button type="button" className="disconnect-btn" onClick={handleDisconnect}>
-                  disconnect
+                  Disconnect
                 </button>
               </div>
 
               {availableCalendars.length > 0 && (
                 <div className="cal-picker-wrap">
                   <label className="field-label" htmlFor="calendar-select">
-                    reading from
+                    Reading from
                   </label>
                   <select
                     id="calendar-select"
@@ -131,16 +131,16 @@ export default function Settings({ onClose }: SettingsProps) {
           ) : (
             <div>
               <button type="button" className="btn-primary" onClick={handleConnectCalendar}>
-                connect google calendar
+                Connect Google Calendar
               </button>
               <p className="cal-honesty-note">
-                read-only. event titles and times go to gemini to rate them. nothing is stored.
+                Read-only. Event titles and times go to Gemini to rate them. Nothing is stored.
               </p>
             </div>
           )}
 
           <label className="setting-row">
-            <span className="setting-label">bloby talks</span>
+            <span className="setting-label">Bloby talks</span>
             <input
               type="checkbox"
               className="setting-check"
@@ -150,7 +150,7 @@ export default function Settings({ onClose }: SettingsProps) {
           </label>
 
           <button type="button" className="btn-secondary" onClick={handleReset}>
-            reset demo
+            Reset demo
           </button>
         </div>
 

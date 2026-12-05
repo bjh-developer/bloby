@@ -63,41 +63,45 @@ const MOOD_GLOW: Record<EnergyBand, string> = {
 };
 
 const POKE_REACTIONS: Array<{ face: BlobFace; line: (energy: number) => string }> = [
-  { face: "accept", line: () => "hehe! eh ticklish lah!" },
-  { face: "counter", line: () => "yo, poke me for what? got someone asking for a favour ah?" },
-  { face: "swap", line: () => "oi, gentle lah, i'm a soft blob!" },
+  { face: "accept", line: () => "Hehe! Eh ticklish lah!" },
+  { face: "counter", line: () => "Yo, poke me for what? Got someone asking for a favour ah?" },
+  { face: "swap", line: () => "Oi, gentle lah, I'm a soft blob!" },
   {
     face: "full",
     line: (energy) =>
       energy >= 60
-        ? "your battery is still good, don't waste it poking me!"
-        : "eh battery getting low already, let me rest lah!",
+        ? "Your battery is still good, don't waste it poking me!"
+        : "Eh battery getting low already, let me rest lah!",
   },
-  { face: "decline", line: () => "okay okay, too many pokes, sunglasses on." },
+  { face: "decline", line: () => "Okay okay, too many pokes, sunglasses on." },
 ];
 
 const VERDICT_META: Record<VerdictKind, { label: string; color: string }> = {
-  accept: { label: "yes", color: "var(--verdict-accept)" },
-  counter: { label: "counter", color: "var(--verdict-counter)" },
-  swap: { label: "swap", color: "var(--verdict-swap)" },
-  decline: { label: "no", color: "var(--verdict-decline)" },
+  accept: { label: "Yes", color: "var(--verdict-accept)" },
+  counter: { label: "Counter", color: "var(--verdict-counter)" },
+  swap: { label: "Swap", color: "var(--verdict-swap)" },
+  decline: { label: "No", color: "var(--verdict-decline)" },
 };
 
-const SHORT_DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 const SHORT_MONTHS = [
-  "jan",
-  "feb",
-  "mar",
-  "apr",
-  "may",
-  "jun",
-  "jul",
-  "aug",
-  "sep",
-  "oct",
-  "nov",
-  "dec",
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
 ] as const;
+
+function cap(s: string): string {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+}
 
 const GENERIC_REQUESTERS = new Set([
   "",
@@ -113,8 +117,8 @@ const GENERIC_REQUESTERS = new Set([
 
 function getReplyHeading(requester: string): string {
   const clean = requester.trim();
-  if (GENERIC_REQUESTERS.has(clean.toLowerCase())) return "your reply";
-  return `reply to ${clean}`;
+  if (GENERIC_REQUESTERS.has(clean.toLowerCase())) return "Your reply";
+  return `Reply to ${cap(clean)}`;
 }
 
 function fmtTime24(mins: number): string {
@@ -499,7 +503,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
 
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       pressingRef.current = false;
-      setMicNote("mic not supported here; tap + to upload a voice note");
+      setMicNote("Mic not supported here; tap + to upload a voice note");
       return;
     }
 
@@ -529,7 +533,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
         setRecording(false);
 
         if (recordedBlob.size < 400) {
-          setMicNote("hold a little longer to record");
+          setMicNote("Hold a little longer to record");
           return;
         }
         try {
@@ -540,7 +544,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
             source: "audio",
           });
         } catch {
-          setMicNote("couldn't save recording");
+          setMicNote("Couldn't save recording");
         }
       };
 
@@ -549,7 +553,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
     } catch {
       pressingRef.current = false;
       cleanupMicStream();
-      setMicNote("mic blocked; tap + to upload a voice note");
+      setMicNote("Mic blocked; tap + to upload a voice note");
     }
   };
 
@@ -597,7 +601,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
       },
       onError: () => {
         setCalendarLoading(false);
-        setCalendarError("couldn't reach google calendar, using the demo week");
+        setCalendarError("Couldn't reach Google Calendar, using the demo week");
       },
     });
   };
@@ -669,17 +673,17 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
     : 0;
   const barBand = band(barLevel);
 
-  let plainLine = "you'll still have energy left";
+  let plainLine = "You'll still have energy left";
   if (verdict) {
     if (verdict.kind === "swap" && verdict.drop) {
-      plainLine = `you'll be ok if you skip ${verdict.drop.title}`;
+      plainLine = `You'll be ok if you skip ${verdict.drop.title}`;
     } else if (verdict.kind === "counter" && counterRange) {
-      plainLine = `a shorter slot keeps you ok: ${counterRange}`;
+      plainLine = `A shorter slot keeps you ok: ${counterRange}`;
     } else if (verdict.kind === "decline") {
       plainLine =
         verdict.clashes.length > 0
-          ? `clashes with ${verdict.clashes[0].title}`
-          : "this would drain you flat";
+          ? `Clashes with ${verdict.clashes[0].title}`
+          : "This would drain you flat";
     }
   }
 
@@ -700,7 +704,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
       className={isVerdict ? "home-shell is-verdict" : "home-shell"}
       style={{ "--mood-glow": MOOD_GLOW[displayBand] } as CSSProperties}
     >
-      {!calendarName && <span className="demo-pill">demo week</span>}
+      {!calendarName && <span className="demo-pill">Demo week</span>}
       <button
         type="button"
         className="icon-btn home-gear"
@@ -726,7 +730,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
         <div className="home-toast" role="status">
           <span>{calendarError}</span>
           <button type="button" className="toast-dismiss" onClick={handleRetryCalendar}>
-            try again
+            Try again
           </button>
         </div>
       )}
@@ -753,7 +757,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
         {/* Calendar loading */}
         {calendarLoading && (
           <p className="state-text" style={{ marginTop: 12 }}>
-            reading your calendar…
+            Reading your calendar…
           </p>
         )}
 
@@ -761,7 +765,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
         {!calendarLoading && mode === "thinking" && (
           <div className="verdict-bubble" aria-live="polite" style={{ marginTop: 12 }}>
             <p className="verdict-bubble-text" style={{ paddingTop: 0 }}>
-              {thinkingAudio ? "bloby is listening" : "bloby is thinking"}
+              {thinkingAudio ? "Bloby is listening" : "Bloby is thinking"}
               <span className="loading-dots" aria-hidden="true">
                 <span>.</span>
                 <span>.</span>
@@ -776,7 +780,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
           <div className="stack-12" style={{ width: "100%", marginTop: 12 }}>
             <div className="verdict-bubble" aria-live="polite">
               <p className="verdict-bubble-text" style={{ paddingTop: 0 }}>
-                bloby is napping. try again?
+                Bloby is napping. Try again?
               </p>
             </div>
             <div className="napping-actions">
@@ -785,10 +789,10 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
                 className="btn-primary"
                 onClick={() => lastPayload && submitAsk(lastPayload)}
               >
-                try again
+                Try again
               </button>
               <button type="button" className="btn-secondary" onClick={() => setMode("compose")}>
-                back
+                Back
               </button>
             </div>
           </div>
@@ -800,7 +804,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
             type="button"
             className="home-score-btn"
             onClick={onOpenWeek}
-            aria-label={`energy ${roundedNow} percent, ${nowBand}, tap to see this week`}
+            aria-label={`Energy ${roundedNow} percent, ${nowBand}, tap to see this week`}
           >
             <div className="home-battery-row" aria-hidden="true">
               <div className="home-battery-track">
@@ -812,9 +816,9 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
               </div>
               <span className="home-battery-cap" />
             </div>
-            <span className="score-sub">energy left now · {nowBand}</span>
+            <span className="score-sub">Energy left now · {cap(nowBand)}</span>
             <span className="score-week-cue">
-              <span>this week</span>
+              <span>This week</span>
               <svg
                 width="14"
                 height="14"
@@ -837,7 +841,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
           <div className="inline-verdict-stack">
             <div className="verdict-bubble" aria-live="polite">
               <p className="verdict-bubble-text">
-                {pack ? pack.reason : replyError ? "bloby is napping" : "thinking of what to say…"}
+                {pack ? cap(pack.reason) : replyError ? "Bloby is napping" : "Thinking of what to say…"}
               </p>
               <button
                 type="button"
@@ -865,12 +869,12 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
               <div className="verdict-bar-wrap" style={{ marginTop: 0 }} aria-label={`projected battery ${barBand}`}>
                 <span className="verdict-bar-caption">
                   {verdict.kind === "swap"
-                    ? `remaining energy for ${dateMeta.dayShort} after swapping`
+                    ? `Remaining energy for ${dateMeta.dayShort} after swapping`
                     : verdict.kind === "counter"
-                    ? `remaining energy for ${dateMeta.dayShort} with shorter slot`
+                    ? `Remaining energy for ${dateMeta.dayShort} with shorter slot`
                     : verdict.kind === "decline"
-                    ? `remaining energy for ${dateMeta.dayShort} if you said yes`
-                    : `remaining energy for ${dateMeta.dayShort} after this`}
+                    ? `Remaining energy for ${dateMeta.dayShort} if you said yes`
+                    : `Remaining energy for ${dateMeta.dayShort} after this`}
                 </span>
                 <div className="verdict-bar-track">
                   <div
@@ -882,7 +886,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
               </div>
 
               <p className="verdict-thinks">
-                bloby thinks: <strong>{label(activeResult.askEvent.type)}</strong>
+                Bloby thinks: <strong>{cap(label(activeResult.askEvent.type))}</strong>
                 {cleanEffort ? `, ${cleanEffort}` : ""}
               </p>
 
@@ -892,7 +896,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
                 onClick={() => setShowMaths((v) => !v)}
                 aria-expanded={showMaths}
               >
-                {showMaths ? "hide the maths" : "see the maths"}
+                {showMaths ? "Hide the maths" : "See the maths"}
               </button>
 
               {showMaths && (
@@ -901,34 +905,34 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
                     {dateMeta.dayShort} if you say no: <strong>{Math.round(verdict.baseEnd)}%</strong>
                   </p>
                   <p className="gemini-note">
-                    yes + keep everything: <strong>{Math.round(verdict.fullEnd)}%</strong>
+                    Yes + keep everything: <strong>{Math.round(verdict.fullEnd)}%</strong>
                   </p>
                   <p className="gemini-note">
-                    with this plan: <strong>{Math.round(verdict.projectedEnd)}%</strong>
+                    With this plan: <strong>{Math.round(verdict.projectedEnd)}%</strong>
                   </p>
                   <p className="gemini-note">
                     {dateMeta.nextDayShort} starts at: <strong>{Math.round(verdict.nextDayStart)}%</strong>
                   </p>
                   <p className="gemini-note">
-                    {activeResult.source === "audio" ? "gemini heard it as:" : "gemini read it as:"}{" "}
+                    {activeResult.source === "audio" ? "Gemini heard it as:" : "Gemini read it as:"}{" "}
                     <strong>{label(activeResult.askEvent.type)}</strong>, {weightPhrase}
                     {activeResult.parsed.effortNote ? ` (${activeResult.parsed.effortNote})` : ""}
                   </p>
                   {unskippableEvent && (
                     <p className="gemini-note">
-                      staying put: <strong>{unskippableEvent.title}</strong>
+                      Staying put: <strong>{unskippableEvent.title}</strong>
                     </p>
                   )}
                   {verdict.clashes.length > 0 && (
                     <p className="gemini-note">
-                      clashes with: <strong>{verdict.clashes.map((c) => c.title).join(", ")}</strong>
+                      Clashes with: <strong>{verdict.clashes.map((c) => c.title).join(", ")}</strong>
                     </p>
                   )}
                   {verdict.alternative === "counter" && counterRange && (
-                    <p className="gemini-note">or offer a shorter slot: {counterRange}</p>
+                    <p className="gemini-note">Or offer a shorter slot: {counterRange}</p>
                   )}
                   {verdict.alternative === "swap" && verdict.drop && (
-                    <p className="gemini-note">or skip {verdict.drop.title} instead</p>
+                    <p className="gemini-note">Or skip {verdict.drop.title} instead</p>
                   )}
                 </div>
               )}
@@ -949,20 +953,20 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
 
               {replyError && (
                 <div className="stack-12">
-                  <p className="reply-placeholder">bloby is napping, couldn't write replies</p>
+                  <p className="reply-placeholder">Bloby is napping, couldn't write replies</p>
                   <button
                     type="button"
                     className="btn-secondary"
                     onClick={() => setRetryExplainCount((c) => c + 1)}
                   >
-                    try again
+                    Try again
                   </button>
                 </div>
               )}
 
               {pack && (
                 <div className="reply-fade stack-12">
-                  <div className="tone-tabs" role="tablist" aria-label="reply tone">
+                  <div className="tone-tabs" role="tablist" aria-label="Reply tone">
                     {(["polite", "firm", "singlish"] as Tone[]).map((t) => (
                       <button
                         key={t}
@@ -975,7 +979,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
                           setCopied(false);
                         }}
                       >
-                        {t}
+                        {cap(t)}
                       </button>
                     ))}
                   </div>
@@ -988,7 +992,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <polyline points="20 6 9 17 4 12" />
                         </svg>
-                        <span>copied</span>
+                        <span>Copied</span>
                       </>
                     ) : (
                       <>
@@ -996,7 +1000,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
                           <rect x="9" y="9" width="13" height="13" rx="2" />
                           <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                         </svg>
-                        <span>copy reply</span>
+                        <span>Copy reply</span>
                       </>
                     )}
                   </button>
@@ -1010,14 +1014,14 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
                 className="btn-secondary"
                 onClick={() => returnHome(false)}
               >
-                done
+                Done
               </button>
               <button
                 type="button"
                 className="btn-primary"
                 onClick={() => returnHome(true)}
               >
-                ask another
+                Ask another
               </button>
             </div>
           </div>
@@ -1047,25 +1051,25 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
           >
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
           </svg>
-          ask bloby
+          Ask Bloby
         </button>
       )}
 
       {mode === "compose" && (
-        <div className="morph-dock" role="region" aria-label="ask bloby composer">
+        <div className="morph-dock" role="region" aria-label="Ask Bloby composer">
           {micNote && <p className="dock-note">{micNote}</p>}
 
           <form className="dock-input-row" onSubmit={handleTextSubmit}>
             <input
               type="text"
               className="dock-text-input"
-              placeholder="or type what they asked..."
+              placeholder="Or type what they asked..."
               value={textInput}
               onChange={(e) => setTextInput(e.target.value)}
-              aria-label="type what they asked"
+              aria-label="Type what they asked"
             />
             {textInput.trim().length > 0 && (
-              <button type="submit" className="dock-send-btn" aria-label="check">
+              <button type="submit" className="dock-send-btn" aria-label="Check">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="22" y1="2" x2="11" y2="13" />
                   <polygon points="22 2 15 22 11 13 2 9 22 2" />
@@ -1079,7 +1083,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
               type="button"
               className="dock-circle-btn"
               onClick={() => setAttachOpen(true)}
-              aria-label="upload screenshot or voice note"
+              aria-label="Upload screenshot or voice note"
             >
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
                 <line x1="12" y1="5" x2="12" y2="19" />
@@ -1109,7 +1113,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
                 <path d="M5 10a7 7 0 0 0 14 0" />
                 <line x1="12" y1="17" x2="12" y2="22" />
               </svg>
-              <span>{recording ? "recording... release to send" : "hold to record"}</span>
+              <span>{recording ? "Recording... release to send" : "Hold to record"}</span>
             </button>
 
             <button

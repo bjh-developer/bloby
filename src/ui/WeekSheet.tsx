@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { BlobFace, EventType } from "../types";
+import type { BlobFace, EnergyBand, EventType } from "../types";
 import { band } from "../engine/energy";
 import { label } from "../engine/eventTypes";
 import { MIN_SKIPPABILITY } from "../engine/verdict";
@@ -11,17 +11,27 @@ interface WeekSheetProps {
 }
 
 const CHECKIN_OPTIONS: Array<{ level: number; face: BlobFace; label: string }> = [
-  { level: 20, face: "empty", label: "empty" },
-  { level: 40, face: "low", label: "low" },
-  { level: 60, face: "okay", label: "okay" },
-  { level: 80, face: "good", label: "good" },
-  { level: 100, face: "full", label: "full" },
+  { level: 20, face: "empty", label: "Empty" },
+  { level: 40, face: "low", label: "Low" },
+  { level: 60, face: "okay", label: "Okay" },
+  { level: 80, face: "good", label: "Good" },
+  { level: 100, face: "full", label: "Full" },
 ];
 
 function formatTime(mins: number): string {
   const h = Math.floor(mins / 60);
   const m = mins % 60;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+function cap(s: string): string {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+}
+
+function barColorForBand(b: EnergyBand): string {
+  if (b === "full" || b === "good") return "var(--energy-good)";
+  if (b === "okay") return "var(--energy-okay)";
+  return "var(--energy-low)";
 }
 
 export default function WeekSheet({ onClose }: WeekSheetProps) {
@@ -42,7 +52,6 @@ export default function WeekSheet({ onClose }: WeekSheetProps) {
   const selectedDay = weekDays[selectedIdx] ?? weekDays[0];
   const dayEvents = weekEvents[selectedIdx] ?? [];
 
-  // Find the most notable learned multiplier (furthest from 1.0)
   let notableType: EventType | null = null;
   let notableVal = 1;
   let bestDist = 0.05;
@@ -66,11 +75,11 @@ export default function WeekSheet({ onClose }: WeekSheetProps) {
         className="sheet-panel week-sheet-panel"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
-        aria-label="this week"
+        aria-label="This week"
       >
         <div className="sheet-header">
-          <h2 className="sheet-title">this week</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="close this week">
+          <h2 className="sheet-title">This week</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close this week">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
               <line x1="6" y1="6" x2="18" y2="18" />
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -79,8 +88,8 @@ export default function WeekSheet({ onClose }: WeekSheetProps) {
         </div>
 
         <div className="stack-16">
-          <section className="section-card week-card" aria-label="morning check-in">
-            <h3 className="section-label">how's your battery after yesterday?</h3>
+          <section className="section-card week-card" aria-label="Morning check-in">
+            <h3 className="section-label">How's your battery after yesterday?</h3>
             <div className="checkin-row">
               {CHECKIN_OPTIONS.map((opt) => {
                 const selected = lastCheckInDelta?.level === opt.level;
@@ -90,7 +99,7 @@ export default function WeekSheet({ onClose }: WeekSheetProps) {
                     type="button"
                     className={`checkin-btn${selected ? " is-selected" : ""}`}
                     onClick={() => handleCheckIn(opt.level)}
-                    aria-label={`feel ${opt.label}`}
+                    aria-label={`Feel ${opt.label}`}
                   >
                     <Blob energy={opt.level} face={opt.face} size={46} />
                     <span className="checkin-label">{opt.label}</span>
@@ -100,11 +109,11 @@ export default function WeekSheet({ onClose }: WeekSheetProps) {
             </div>
           </section>
 
-          <section className="section-card week-card" aria-label="how each day ends">
-            <h3 className="section-label">how each day ends</h3>
+          <section className="section-card week-card" aria-label="How each day ends">
+            <h3 className="section-label">How each day ends</h3>
             <div className="week-chip-row">
               {weekDays.map((day, i) => {
-                const endVal = ends[i] ?? 80;
+                const endVal = Math.max(0, Math.min(100, ends[i] ?? 80));
                 const endBand = band(endVal);
                 const isSelected = i === selectedIdx;
                 return (
@@ -114,36 +123,44 @@ export default function WeekSheet({ onClose }: WeekSheetProps) {
                     className={`week-chip-btn${isSelected ? " is-selected" : ""}`}
                     onClick={() => setSelectedIdx(i)}
                     aria-pressed={isSelected}
-                    aria-label={`${day.weekday.toLowerCase()}, ends ${endBand}`}
+                    aria-label={`${day.weekday}, ends ${endBand}`}
                   >
-                    <span className="day-label">{day.shortDay}</span>
-                    <Blob energy={endVal} face={endBand} size={36} />
+                    <span className="day-label">{cap(day.shortDay)}</span>
+                    <span className="mini-batt" aria-hidden="true">
+                      <span className="mini-batt-cap" />
+                      <span className="mini-batt-track">
+                        <span
+                          className="mini-batt-fill"
+                          style={{ height: `${endVal}%`, background: barColorForBand(endBand) }}
+                        />
+                      </span>
+                    </span>
                   </button>
                 );
               })}
             </div>
           </section>
 
-          <section className="section-card week-card" aria-label="day schedule">
+          <section className="section-card week-card" aria-label="Day schedule">
             <h3 className="section-label">
-              {selectedDay?.weekday.toLowerCase() ?? "today"} schedule
+              {selectedDay?.weekday ?? "Today"} schedule
             </h3>
             {dayEvents.length > 0 ? (
               <div className="event-list">
                 {dayEvents.map((ev) => (
                   <div key={ev.id} className="event-row">
                     <div>
-                      <div className="event-title">{ev.title}</div>
+                      <div className="event-title">{cap(ev.title)}</div>
                       <div className="event-meta">
                         {calendarName
-                          ? `gemini: ${label(ev.type)}, ${
+                          ? `Gemini: ${cap(label(ev.type))}, ${
                               ev.isFixed
                                 ? "fixed"
                                 : ev.skippability >= MIN_SKIPPABILITY
                                 ? "skippable"
                                 : "not skippable"
                             }`
-                          : label(ev.type)}
+                          : cap(label(ev.type))}
                       </div>
                     </div>
                     <span className="event-time">
@@ -153,13 +170,13 @@ export default function WeekSheet({ onClose }: WeekSheetProps) {
                 ))}
               </div>
             ) : (
-              <p className="subtitle">nothing scheduled</p>
+              <p className="subtitle">Nothing scheduled</p>
             )}
           </section>
 
           {notableType && (
             <p className="learned-line" style={{ marginTop: 0 }}>
-              bloby noticed: <strong>{label(notableType)}</strong> tires you out{" "}
+              Bloby noticed: <strong>{label(notableType)}</strong> tires you out{" "}
               {notableVal > 1 ? "more" : "less"} than most things
             </p>
           )}
