@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import type { CalEvent, ParsedRequest, ReplyPack, Tone, Verdict, VerdictKind } from "../types";
+import type { CalEvent, EnergyBand, ParsedRequest, ReplyPack, Tone, Verdict, VerdictKind } from "../types";
 import { apiExplain } from "../api";
 import { cleanForSpeech, replayWavBlob, speakAuto } from "../audio";
+import { band } from "../engine/energy";
 import { label } from "../engine/eventTypes";
 import { defaultTone } from "../engine/parse";
 import { decide, MIN_SKIPPABILITY } from "../engine/verdict";
@@ -17,13 +18,66 @@ interface VerdictScreenProps {
   onAskAnother: () => void;
 }
 
-function fmtSpokenTime(mins: number): string {
-  const h24 = Math.floor(mins / 60);
+const VERDICT_META: Record<VerdictKind, { label: string; color: string }> = {
+  accept: { label: "accept", color: "var(--verdict-accept)" },
+  counter: { label: "counter-offer", color: "var(--verdict-counter)" },
+  swap: { label: "yes, if you skip", color: "var(--verdict-swap)" },
+  decline: { label: "decline", color: "var(--verdict-decline)" },
+};
+
+const SHORT_DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+const SHORT_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"] as const;
+
+function fmtTime24(mins: number): string {
+  const h = Math.floor(mins / 60);
   const m = mins % 60;
-  const period = h24 >= 12 ? "pm" : "am";
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+function fmt12Parts(mins: number): { text: string; period: "am" | "pm" } {
+  const h24 = Math.floor(mins / 60) % 24;
+  const m = mins % 60;
+  const period: "am" | "pm" = h24 >= 12 ? "pm" : "am";
   const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-  if (m === 0) return `${h12} ${period}`;
-  return `${h12}:${String(m).padStart(2, "0")} ${period}`;
+  const text = m === 0 ? `${h12}` : `${h12}:${String(m).padStart(2, "0")}`;
+  return { text, period };
+}
+
+function fmtRange(startMin: number, endMin: number): string {
+  const s = fmt12Parts(startMin);
+  const e = fmt12Parts(endMin);
+  if (s.period === e.period) {
+    return `${s.text} to ${e.text}${e.period}`;
+  }
+  return `${s.text}${s.period} to ${e.text}${e.period}`;
+}
+
+function fmtSpokenTime(mins: number): string {
+  const p = fmt12Parts(mins);
+  return `${p.text} ${p.period}`;
+}
+
+function parseDateMeta(iso: string): { shortLabel: string; dayShort: string; nextDayShort: string } {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) {
+    return { shortLabel: iso, dayShort: "that day", nextDayShort: "next day" };
+  }
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const nextDt = new Date(Date.UTC(y, m - 1, d + 1));
+  const dayShort = SHORT_DAYS[dt.getUTCDay()];
+  const nextDayShort = SHORT_DAYS[nextDt.getUTCDay()];
+  const monthShort = SHORT_MONTHS[dt.getUTCMonth()];
+  return {
+    shortLabel: `${dayShort} ${d} ${monthShort}`,
+    dayShort,
+    nextDayShort,
+  };
+}
+
+function barColorForBand(b: EnergyBand): string {
+  if (b === "full" || b === "good") return "var(--energy-good)";
+  if (b === "okay") return "var(--energy-okay)";
+  return "var(--energy-low)";
 }
 
 function buildNaturalVerdictSpeech(
@@ -52,19 +106,6 @@ function buildNaturalVerdictSpeech(
     return `better say no${toWho} lah, this one clashes with ${clashName}.`;
   }
   return `wah better say no${toWho} this time lah, taking this on wipes your battery down to ${full} percent.`;
-}
-
-const VERDICT_META: Record<VerdictKind, { label: string; color: string }> = {
-  accept: { label: "accept", color: "var(--verdict-accept)" },
-  counter: { label: "counter-offer", color: "var(--verdict-counter)" },
-  swap: { label: "yes, if you skip", color: "var(--verdict-swap)" },
-  decline: { label: "decline", color: "var(--verdict-decline)" },
-};
-
-function fmtTime(mins: number): string {
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
 function VerdictIcon({ kind }: { kind: VerdictKind }) {
@@ -133,13 +174,16 @@ export default function VerdictScreen({
   const [replyError, setReplyError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [showMaths, setShowMaths] = useState(false);
   const [reactionId] = useState(() => Date.now());
   const [wavBlob, setWavBlob] = useState<Blob | null>(null);
   const [audioLoading, setAudioLoading] = useState(false);
   const [speaking, setSpeaking] = useState(false);
 
-  const counterSlot =
-    verdict.counterEnd !== null ? `${fmtTime(askEvent.start)}-${fmtTime(verdict.counterEnd)}` : undefined;
+  const counterSlot24 =
+    verdict.counterEnd !== null ? `${fmtTime24(askEvent.start)}-${fmtTime24(verdict.counterEnd)}` : undefined;
+  const counterRange =
+    verdict.counterEnd !== null ? fmtRange(askEvent.start, verdict.counterEnd) : undefined;
 
   useEffect(() => {
     let cancelled = false;
@@ -155,7 +199,7 @@ export default function VerdictScreen({
       requester: parsed.requester || "them",
       relationship: parsed.relationship || "friend",
       dropTitle: verdict.kind === "swap" && verdict.drop ? verdict.drop.title : undefined,
-      counter: verdict.kind === "counter" ? counterSlot : undefined,
+      counter: verdict.kind === "counter" ? counterSlot24 : undefined,
     })
       .then((res) => {
         if (!cancelled) setPack(res);
@@ -176,11 +220,10 @@ export default function VerdictScreen({
     verdict.drop,
     parsed.requester,
     parsed.relationship,
-    counterSlot,
+    counterSlot24,
     retryCount,
   ]);
 
-  // Speak the verdict automatically right when the verdict arrives (parallel with /api/explain)
   const naturalSpeech = useMemo(
     () => buildNaturalVerdictSpeech(verdict, parsed, askEvent),
     [verdict, parsed, askEvent]
@@ -219,6 +262,27 @@ export default function VerdictScreen({
   const bannerLabel =
     verdict.kind === "swap" && verdict.drop ? `yes, if you skip ${verdict.drop.title}` : meta.label;
 
+  const dateMeta = parseDateMeta(askEvent.date);
+  const topDateLine = `${dateMeta.shortLabel}, ${fmtRange(askEvent.start, askEvent.end)}`;
+
+  const barLevel = Math.max(
+    0,
+    Math.min(100, verdict.kind === "decline" ? verdict.fullEnd : verdict.projectedEnd)
+  );
+  const barBand = band(barLevel);
+
+  let plainLine = "you'll still have energy left";
+  if (verdict.kind === "swap" && verdict.drop) {
+    plainLine = `you'll be ok if you skip ${verdict.drop.title}`;
+  } else if (verdict.kind === "counter" && counterRange) {
+    plainLine = `a shorter slot keeps you ok: ${counterRange}`;
+  } else if (verdict.kind === "decline") {
+    plainLine =
+      verdict.clashes.length > 0
+        ? `clashes with ${verdict.clashes[0].title}`
+        : "this would drain you flat";
+  }
+
   const weightPhrase =
     askEvent.intensity > 1.04
       ? `${askEvent.intensity.toFixed(1)}x heavier`
@@ -226,20 +290,17 @@ export default function VerdictScreen({
       ? `${askEvent.intensity.toFixed(1)}x lighter`
       : "normal weight";
 
+  const cleanEffort = parsed.effortNote ? parsed.effortNote.trim().toLowerCase() : "";
+
   return (
     <main className="app-shell">
-      <header className="top-bar">
+      <header className="top-bar" style={{ alignItems: "center" }}>
         <button type="button" className="icon-btn" onClick={onBack} aria-label="back to today">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="15 18 9 12 15 6" />
           </svg>
         </button>
-        <div style={{ textAlign: "right" }}>
-          <div className="subtitle">{askEvent.date}</div>
-          <div className="event-time">
-            {fmtTime(askEvent.start)}-{fmtTime(askEvent.end)}
-          </div>
-        </div>
+        <span className="event-time">{topDateLine}</span>
       </header>
 
       <section className="hero-card">
@@ -253,70 +314,68 @@ export default function VerdictScreen({
 
         <div className="verdict-pill" style={{ background: meta.color }}>
           <VerdictIcon kind={verdict.kind} />
-          <span>{bannerLabel}</span>
+          <span className="verdict-pill-text">{bannerLabel}</span>
         </div>
 
-        <div className="verdict-stats">
-          <div className="stat-item">
-            <span className="stat-label">now</span>
-            <span className="stat-val">{Math.round(verdict.baseEnd)}%</span>
+        <div className="verdict-bar-wrap" aria-label={`projected battery ${barBand}`}>
+          <div className="verdict-bar-track">
+            <div
+              className="verdict-bar-fill"
+              style={{ width: `${barLevel}%`, background: barColorForBand(barBand) }}
+            />
           </div>
-          <div className="stat-item">
-            <span className="stat-label">yes to all</span>
-            <span className="stat-val">{Math.round(verdict.fullEnd)}%</span>
-          </div>
-          {verdict.kind === "swap" && verdict.drop && (
-            <div className="stat-item is-highlight">
-              <span className="stat-label">skip {verdict.drop.title}</span>
-              <span className="stat-val">{Math.round(verdict.projectedEnd)}%</span>
-            </div>
-          )}
-          {verdict.kind === "counter" && counterSlot && (
-            <div className="stat-item is-highlight">
-              <span className="stat-label">only {counterSlot}</span>
-              <span className="stat-val">{Math.round(verdict.projectedEnd)}%</span>
-            </div>
-          )}
-          {verdict.kind === "accept" && (
-            <div className="stat-item is-highlight">
-              <span className="stat-label">with this</span>
-              <span className="stat-val">{Math.round(verdict.projectedEnd)}%</span>
-            </div>
-          )}
+          <p className="verdict-plain-line">{plainLine}</p>
         </div>
 
-        <p className="subtitle" style={{ marginTop: 12 }}>
-          next day starts at {Math.round(verdict.nextDayStart)}%
-        </p>
-      </section>
-
-      <section className="section-card stack-8">
-        <p className="gemini-note">
-          {source === "audio" ? "gemini heard it as:" : "gemini read it as:"}{" "}
-          <strong>{label(askEvent.type)}</strong>, {weightPhrase}
-          {parsed.effortNote ? ` (${parsed.effortNote})` : ""}
+        <p className="verdict-thinks">
+          bloby thinks: <strong>{label(askEvent.type)}</strong>
+          {cleanEffort ? `, ${cleanEffort}` : ""}
         </p>
 
-        {verdict.kind === "swap" && unskippableEvent && (
-          <p className="gemini-note">
-            won't touch: <strong>{unskippableEvent.title}</strong> (not skippable)
-          </p>
-        )}
+        <button
+          type="button"
+          className="maths-toggle"
+          onClick={() => setShowMaths((v) => !v)}
+          aria-expanded={showMaths}
+        >
+          {showMaths ? "hide the maths" : "see the maths"}
+        </button>
 
-        {verdict.clashes.length > 0 && (
-          <p className="gemini-note">
-            clashes with: <strong>{verdict.clashes.map((c) => c.title).join(", ")}</strong>
-          </p>
-        )}
-
-        {verdict.alternative === "counter" && counterSlot && (
-          <div className="alt-chip">
-            alternative: counter {counterSlot}
-          </div>
-        )}
-        {verdict.alternative === "swap" && verdict.drop && (
-          <div className="alt-chip">
-            alternative: skip {verdict.drop.title}
+        {showMaths && (
+          <div className="maths-panel stack-8">
+            <p className="gemini-note">
+              {dateMeta.dayShort} if you say no: <strong>{Math.round(verdict.baseEnd)}%</strong>
+            </p>
+            <p className="gemini-note">
+              yes + keep everything: <strong>{Math.round(verdict.fullEnd)}%</strong>
+            </p>
+            <p className="gemini-note">
+              with this plan: <strong>{Math.round(verdict.projectedEnd)}%</strong>
+            </p>
+            <p className="gemini-note">
+              {dateMeta.nextDayShort} starts at: <strong>{Math.round(verdict.nextDayStart)}%</strong>
+            </p>
+            <p className="gemini-note">
+              {source === "audio" ? "gemini heard it as:" : "gemini read it as:"}{" "}
+              <strong>{label(askEvent.type)}</strong>, {weightPhrase}
+              {parsed.effortNote ? ` (${parsed.effortNote})` : ""}
+            </p>
+            {unskippableEvent && (
+              <p className="gemini-note">
+                staying put: <strong>{unskippableEvent.title}</strong>
+              </p>
+            )}
+            {verdict.clashes.length > 0 && (
+              <p className="gemini-note">
+                clashes with: <strong>{verdict.clashes.map((c) => c.title).join(", ")}</strong>
+              </p>
+            )}
+            {verdict.alternative === "counter" && counterRange && (
+              <p className="gemini-note">or offer a shorter slot: {counterRange}</p>
+            )}
+            {verdict.alternative === "swap" && verdict.drop && (
+              <p className="gemini-note">or skip {verdict.drop.title} instead</p>
+            )}
           </div>
         )}
       </section>
