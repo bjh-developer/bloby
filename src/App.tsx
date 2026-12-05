@@ -3,6 +3,7 @@ import type { CalEvent, ParsedRequest } from "./types";
 import { StoreProvider } from "./store";
 import Home from "./ui/Home";
 import Settings from "./ui/Settings";
+import WeekSheet from "./ui/WeekSheet";
 import AskSheet, { type InputSource } from "./ui/AskSheet";
 import VerdictScreen from "./ui/Verdict";
 
@@ -14,6 +15,7 @@ interface ActiveAsk {
 
 export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [weekOpen, setWeekOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const [activeAsk, setActiveAsk] = useState<ActiveAsk | null>(null);
 
@@ -34,6 +36,7 @@ export default function App() {
         <Home
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenAsk={() => setAskOpen(true)}
+          onOpenWeek={() => setWeekOpen(true)}
         />
       )}
 
@@ -46,6 +49,8 @@ export default function App() {
           }}
         />
       )}
+
+      {weekOpen && <WeekSheet onClose={() => setWeekOpen(false)} />}
 
       {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} />}
     </StoreProvider>
