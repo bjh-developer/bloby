@@ -97,6 +97,7 @@ export default function VerdictScreen({
   const [copied, setCopied] = useState(false);
   const [reactionId] = useState(() => Date.now());
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [audioLoading, setAudioLoading] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
 
@@ -149,10 +150,12 @@ export default function VerdictScreen({
     let createdUrl: string | null = null;
 
     const spokenText = VERDICT_META[verdict.kind].speechLead + pack.reason;
+    setAudioLoading(true);
 
     apiSpeak(spokenText)
       .then((wavBlob) => {
         if (cancelled) return;
+        setAudioLoading(false);
         createdUrl = URL.createObjectURL(wavBlob);
         setAudioUrl(createdUrl);
 
@@ -166,6 +169,7 @@ export default function VerdictScreen({
         });
       })
       .catch(() => {
+        if (!cancelled) setAudioLoading(false);
         // Stay silent if TTS fails; text stays on screen
       });
 
@@ -179,6 +183,7 @@ export default function VerdictScreen({
         URL.revokeObjectURL(createdUrl);
       }
       setAudioUrl(null);
+      setAudioLoading(false);
       setSpeaking(false);
     };
   }, [pack, blobyTalks, verdict.kind]);
@@ -319,13 +324,20 @@ export default function VerdictScreen({
           <h2 className="section-label" style={{ marginBottom: 0 }}>
             reply to {parsed.requester || "them"}
           </h2>
-          {audioUrl && (
-            <button type="button" className="speak-btn" onClick={replayVoice}>
+          {(audioLoading || audioUrl) && (
+            <button
+              type="button"
+              className="speak-btn"
+              disabled={!audioUrl}
+              onClick={replayVoice}
+            >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
                 <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
               </svg>
-              <span>{speaking ? "speaking…" : "hear bloby"}</span>
+              <span>
+                {audioLoading ? "warming voice…" : speaking ? "speaking…" : "hear bloby"}
+              </span>
             </button>
           )}
         </div>

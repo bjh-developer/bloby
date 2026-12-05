@@ -302,14 +302,35 @@ export async function classifyEvents(
   });
 }
 
+function findAudioPart(node: unknown): { data: string; mime?: string } | null {
+  if (!node || typeof node !== "object") return null;
+  const obj = node as Record<string, unknown>;
+  if (typeof obj.data === "string" && obj.data.length > 1000) {
+    const mime =
+      typeof obj.mime_type === "string"
+        ? obj.mime_type
+        : typeof obj.mimeType === "string"
+        ? obj.mimeType
+        : undefined;
+    return { data: obj.data, mime };
+  }
+  for (const val of Object.values(obj)) {
+    const hit = findAudioPart(val);
+    if (hit) return hit;
+  }
+  return null;
+}
+
 async function createSpeechInteraction(
-  ai: GoogleGenAI,
+  apiKey: string,
   text: string,
   voice: string,
   style: string
 ): Promise<Buffer> {
-  const reqPromise = (ai as any).interactions.create({
+  const body = {
     model: getTtsModel(),
+    response_format: { type: "audio" },
+    generation_config: { speech_config: [{ voice }] },
     input: [
       {
         type: "user_input",
@@ -322,24 +343,24 @@ async function createSpeechInteraction(
         ],
       },
     ],
-    response_format: { type: "audio" },
-    generation_config: { speech_config: [{ voice }] },
+  };
+
+  const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(25_000),
   });
 
-  const timeoutPromise = new Promise<never>((_resolve, reject) => {
-    setTimeout(() => reject(new Error("TTS timeout")), TIMEOUT_MS);
-  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(`TTS HTTP ${res.status}`);
+  }
 
-  const interaction: any = await Promise.race([reqPromise, timeoutPromise]);
-
-  const stepParts = interaction?.steps?.flatMap((s: any) => s?.content ?? []) ?? [];
-  const outParts = Array.isArray(interaction?.outputs) ? interaction.outputs : [];
-  const allParts = [...stepParts, ...outParts];
-
-  const part = allParts.find(
-    (c: any) =>
-      typeof c?.data === "string" && /^audio\//.test(c.mime_type ?? c.mimeType ?? "")
-  );
+  const part = findAudioPart(json);
   if (!part) {
     throw new Error("no audio in interaction");
   }
@@ -347,7 +368,10 @@ async function createSpeechInteraction(
 }
 
 export async function speakText(text: string): Promise<Buffer> {
-  const ai = getAI();
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new NappingError("missing GEMINI_API_KEY");
+  }
   const clean = text.trim().slice(0, 400);
   if (!clean) {
     throw new NappingError("empty speech text");
@@ -358,7 +382,7 @@ export async function speakText(text: string): Promise<Buffer> {
 
   try {
     return await createSpeechInteraction(
-      ai,
+      apiKey,
       clean,
       primaryVoice,
       "chill, slightly cheeky, light Singapore accent"
@@ -366,7 +390,7 @@ export async function speakText(text: string): Promise<Buffer> {
   } catch {
     if (fallbackVoice && fallbackVoice !== primaryVoice) {
       try {
-        return await createSpeechInteraction(ai, clean, fallbackVoice, "upbeat");
+        return await createSpeechInteraction(apiKey, clean, fallbackVoice, "upbeat");
       } catch {
         throw new NappingError("tts failed");
       }
