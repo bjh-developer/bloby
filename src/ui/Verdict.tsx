@@ -1,24 +1,26 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CalEvent, ParsedRequest, ReplyPack, Tone, VerdictKind } from "../types";
-import { apiExplain } from "../api";
+import { apiExplain, apiSpeak } from "../api";
 import { label } from "../engine/eventTypes";
 import { defaultTone } from "../engine/parse";
 import { decide, MIN_SKIPPABILITY } from "../engine/verdict";
 import { dayIndexForDate, useStore } from "../store";
+import type { InputSource } from "./AskSheet";
 import Blob from "./Blob";
 
 interface VerdictScreenProps {
   parsed: ParsedRequest;
   askEvent: CalEvent;
+  source: InputSource;
   onBack: () => void;
   onAskAnother: () => void;
 }
 
-const VERDICT_META: Record<VerdictKind, { label: string; color: string }> = {
-  accept: { label: "accept", color: "var(--verdict-accept)" },
-  counter: { label: "counter-offer", color: "var(--verdict-counter)" },
-  swap: { label: "yes, if you skip", color: "var(--verdict-swap)" },
-  decline: { label: "decline", color: "var(--verdict-decline)" },
+const VERDICT_META: Record<VerdictKind, { label: string; color: string; speechLead: string }> = {
+  accept: { label: "accept", color: "var(--verdict-accept)", speechLead: "can lah. " },
+  counter: { label: "counter-offer", color: "var(--verdict-counter)", speechLead: "half can lah. " },
+  swap: { label: "yes, if you skip", color: "var(--verdict-swap)", speechLead: "swap lah. " },
+  decline: { label: "decline", color: "var(--verdict-decline)", speechLead: "better skip lah. " },
 };
 
 function fmtTime(mins: number): string {
@@ -64,8 +66,14 @@ function VerdictIcon({ kind }: { kind: VerdictKind }) {
   );
 }
 
-export default function VerdictScreen({ parsed, askEvent, onBack, onAskAnother }: VerdictScreenProps) {
-  const { currentWeek, dayStart, multipliers } = useStore();
+export default function VerdictScreen({
+  parsed,
+  askEvent,
+  source,
+  onBack,
+  onAskAnother,
+}: VerdictScreenProps) {
+  const { blobyTalks, currentWeek, dayStart, multipliers } = useStore();
 
   const dayEvents = useMemo(() => {
     const idx = dayIndexForDate(askEvent.date);
@@ -88,6 +96,9 @@ export default function VerdictScreen({ parsed, askEvent, onBack, onAskAnother }
   const [retryCount, setRetryCount] = useState(0);
   const [copied, setCopied] = useState(false);
   const [reactionId] = useState(() => Date.now());
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [speaking, setSpeaking] = useState(false);
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
 
   const counterSlot =
     verdict.counterEnd !== null ? `${fmtTime(askEvent.start)}-${fmtTime(verdict.counterEnd)}` : undefined;
@@ -130,6 +141,60 @@ export default function VerdictScreen({ parsed, askEvent, onBack, onAskAnother }
     counterSlot,
     retryCount,
   ]);
+
+  // Fetch and play Bloby's TTS voice when reply pack arrives
+  useEffect(() => {
+    if (!pack || !blobyTalks) return;
+    let cancelled = false;
+    let createdUrl: string | null = null;
+
+    const spokenText = VERDICT_META[verdict.kind].speechLead + pack.reason;
+
+    apiSpeak(spokenText)
+      .then((wavBlob) => {
+        if (cancelled) return;
+        createdUrl = URL.createObjectURL(wavBlob);
+        setAudioUrl(createdUrl);
+
+        const el = new Audio(createdUrl);
+        audioElRef.current = el;
+        el.onplay = () => setSpeaking(true);
+        el.onended = () => setSpeaking(false);
+        el.onerror = () => setSpeaking(false);
+        el.play().catch(() => {
+          setSpeaking(false);
+        });
+      })
+      .catch(() => {
+        // Stay silent if TTS fails; text stays on screen
+      });
+
+    return () => {
+      cancelled = true;
+      if (audioElRef.current) {
+        audioElRef.current.pause();
+        audioElRef.current = null;
+      }
+      if (createdUrl) {
+        URL.revokeObjectURL(createdUrl);
+      }
+      setAudioUrl(null);
+      setSpeaking(false);
+    };
+  }, [pack, blobyTalks, verdict.kind]);
+
+  const replayVoice = () => {
+    if (!audioUrl) return;
+    if (audioElRef.current) {
+      audioElRef.current.pause();
+    }
+    const el = new Audio(audioUrl);
+    audioElRef.current = el;
+    el.onplay = () => setSpeaking(true);
+    el.onended = () => setSpeaking(false);
+    el.onerror = () => setSpeaking(false);
+    el.play().catch(() => setSpeaking(false));
+  };
 
   const activeReply = pack ? pack[tone] : "";
 
@@ -220,7 +285,8 @@ export default function VerdictScreen({ parsed, askEvent, onBack, onAskAnother }
 
       <section className="section-card stack-8">
         <p className="gemini-note">
-          gemini read it as: <strong>{label(askEvent.type)}</strong>, {weightPhrase}
+          {source === "audio" ? "gemini heard it as:" : "gemini read it as:"}{" "}
+          <strong>{label(askEvent.type)}</strong>, {weightPhrase}
           {parsed.effortNote ? ` (${parsed.effortNote})` : ""}
         </p>
 
@@ -249,14 +315,27 @@ export default function VerdictScreen({ parsed, askEvent, onBack, onAskAnother }
       </section>
 
       <section className="section-card">
-        <h2 className="section-label">reply to {parsed.requester || "them"}</h2>
+        <div className="reason-header">
+          <h2 className="section-label" style={{ marginBottom: 0 }}>
+            reply to {parsed.requester || "them"}
+          </h2>
+          {audioUrl && (
+            <button type="button" className="speak-btn" onClick={replayVoice}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              </svg>
+              <span>{speaking ? "speaking…" : "hear bloby"}</span>
+            </button>
+          )}
+        </div>
 
         {!pack && !replyError && (
           <p className="reply-placeholder">writing replies…</p>
         )}
 
         {replyError && (
-          <div className="stack-12">
+          <div className="stack-12" style={{ marginTop: 12 }}>
             <p className="reply-placeholder">bloby is napping. couldn't write replies.</p>
             <button
               type="button"
@@ -269,7 +348,7 @@ export default function VerdictScreen({ parsed, askEvent, onBack, onAskAnother }
         )}
 
         {pack && (
-          <div className="reply-fade stack-12">
+          <div className="reply-fade stack-12" style={{ marginTop: 12 }}>
             <p className="bloby-reason">{pack.reason}</p>
 
             <div className="tone-tabs" role="tablist" aria-label="reply tone">

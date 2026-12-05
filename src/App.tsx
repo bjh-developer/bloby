@@ -3,12 +3,13 @@ import type { CalEvent, ParsedRequest } from "./types";
 import { StoreProvider } from "./store";
 import Home from "./ui/Home";
 import Settings from "./ui/Settings";
-import AskSheet from "./ui/AskSheet";
+import AskSheet, { type InputSource } from "./ui/AskSheet";
 import VerdictScreen from "./ui/Verdict";
 
 interface ActiveAsk {
   parsed: ParsedRequest;
   askEvent: CalEvent;
+  source: InputSource;
 }
 
 export default function App() {
@@ -22,6 +23,7 @@ export default function App() {
         <VerdictScreen
           parsed={activeAsk.parsed}
           askEvent={activeAsk.askEvent}
+          source={activeAsk.source}
           onBack={() => setActiveAsk(null)}
           onAskAnother={() => {
             setActiveAsk(null);
@@ -38,9 +40,9 @@ export default function App() {
       {askOpen && (
         <AskSheet
           onClose={() => setAskOpen(false)}
-          onResult={(parsed, askEvent) => {
+          onResult={(parsed, askEvent, source) => {
             setAskOpen(false);
-            setActiveAsk({ parsed, askEvent });
+            setActiveAsk({ parsed, askEvent, source });
           }}
         />
       )}

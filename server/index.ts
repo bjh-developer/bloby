@@ -1,6 +1,6 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import path from "node:path";
-import { classifyEvents, explainVerdict, readRequest } from "./gemini.js";
+import { classifyEvents, explainVerdict, readRequest, speakText } from "./gemini.js";
 
 const distDir = path.resolve(process.cwd(), "dist");
 
@@ -89,6 +89,21 @@ app.post("/api/classify", async (req, res) => {
     }
     const ratings = await classifyEvents(body.events);
     res.json(ratings);
+  } catch {
+    res.status(503).json({ error: "napping" });
+  }
+});
+
+app.post("/api/speak", async (req, res) => {
+  try {
+    const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+    if (!text) {
+      res.status(400).json({ error: "missing text" });
+      return;
+    }
+    const wav = await speakText(text);
+    res.setHeader("Content-Type", "audio/wav");
+    res.send(wav);
   } catch {
     res.status(503).json({ error: "napping" });
   }

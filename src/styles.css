@@ -681,3 +681,96 @@ button {
   justify-content: center;
   gap: 8px;
 }
+
+.audio-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.audio-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid rgba(43, 34, 51, 0.14);
+  font-family: var(--font-rounded);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.audio-btn.is-recording {
+  background: var(--verdict-decline);
+  color: var(--on-verdict);
+  border-color: var(--verdict-decline);
+}
+
+.audio-pill {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid rgba(43, 34, 51, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.audio-remove {
+  color: var(--primary);
+  font-family: var(--font-rounded);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.reason-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.speak-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: var(--canvas);
+  color: var(--secondary);
+  font-family: var(--font-rounded);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid rgba(43, 34, 51, 0.12);
+  cursor: pointer;
+}
+
+.setting-label {
+  font-family: var(--font-rounded);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.setting-check {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--primary);
+}

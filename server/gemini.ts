@@ -37,6 +37,18 @@ function getModelName(): string {
   return process.env.MODEL_NAME || "gemini-4-hydrogen";
 }
 
+function getTtsModel(): string {
+  return process.env.TTS_MODEL || "gemini-3.8-flash-tts";
+}
+
+function getTtsVoice(): string {
+  return process.env.TTS_VOICE || "voice_vaz0j32yse2r";
+}
+
+function getTtsFallbackVoice(): string {
+  return process.env.TTS_FALLBACK_VOICE || "Puck";
+}
+
 function isRetryable(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
   const e = err as { name?: string; status?: number; code?: number; message?: string };
@@ -279,4 +291,77 @@ export async function classifyEvents(events: RawCalEvent[]): Promise<EventClassi
     }
     return parsed as EventClassification[];
   });
+}
+
+async function createSpeechInteraction(
+  ai: GoogleGenAI,
+  text: string,
+  voice: string,
+  style: string
+): Promise<Buffer> {
+  const reqPromise = (ai as any).interactions.create({
+    model: getTtsModel(),
+    input: [
+      {
+        type: "user_input",
+        content: [
+          {
+            type: "text",
+            text,
+            annotations: [{ type: "speech_metadata", style }],
+          },
+        ],
+      },
+    ],
+    response_format: { type: "audio" },
+    generation_config: { speech_config: [{ voice }] },
+  });
+
+  const timeoutPromise = new Promise<never>((_resolve, reject) => {
+    setTimeout(() => reject(new Error("TTS timeout")), TIMEOUT_MS);
+  });
+
+  const interaction: any = await Promise.race([reqPromise, timeoutPromise]);
+
+  const stepParts = interaction?.steps?.flatMap((s: any) => s?.content ?? []) ?? [];
+  const outParts = Array.isArray(interaction?.outputs) ? interaction.outputs : [];
+  const allParts = [...stepParts, ...outParts];
+
+  const part = allParts.find(
+    (c: any) =>
+      typeof c?.data === "string" && /^audio\//.test(c.mime_type ?? c.mimeType ?? "")
+  );
+  if (!part) {
+    throw new Error("no audio in interaction");
+  }
+  return Buffer.from(part.data, "base64");
+}
+
+export async function speakText(text: string): Promise<Buffer> {
+  const ai = getAI();
+  const clean = text.trim().slice(0, 400);
+  if (!clean) {
+    throw new NappingError("empty speech text");
+  }
+
+  const primaryVoice = getTtsVoice();
+  const fallbackVoice = getTtsFallbackVoice();
+
+  try {
+    return await createSpeechInteraction(
+      ai,
+      clean,
+      primaryVoice,
+      "chill, slightly cheeky, light Singapore accent"
+    );
+  } catch {
+    if (fallbackVoice && fallbackVoice !== primaryVoice) {
+      try {
+        return await createSpeechInteraction(ai, clean, fallbackVoice, "upbeat");
+      } catch {
+        throw new NappingError("tts failed");
+      }
+    }
+    throw new NappingError("tts failed");
+  }
 }

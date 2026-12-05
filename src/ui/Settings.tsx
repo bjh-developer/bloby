@@ -6,7 +6,7 @@ interface SettingsProps {
 }
 
 export default function Settings({ onClose }: SettingsProps) {
-  const { resetDemo } = useStore();
+  const { blobyTalks, setBlobyTalks, resetDemo } = useStore();
   const [notice, setNotice] = useState<string | null>(null);
 
   const handleReset = () => {
@@ -27,9 +27,21 @@ export default function Settings({ onClose }: SettingsProps) {
           </button>
         </div>
 
-        <button type="button" className="btn-secondary" onClick={handleReset}>
-          reset demo
-        </button>
+        <div className="stack-12">
+          <label className="setting-row">
+            <span className="setting-label">bloby talks</span>
+            <input
+              type="checkbox"
+              className="setting-check"
+              checked={blobyTalks}
+              onChange={(e) => setBlobyTalks(e.target.checked)}
+            />
+          </label>
+
+          <button type="button" className="btn-secondary" onClick={handleReset}>
+            reset demo
+          </button>
+        </div>
 
         {notice && <p className="inline-note">{notice}</p>}
       </div>
