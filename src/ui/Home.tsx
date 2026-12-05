@@ -1,4 +1,4 @@
-import type { EnergyBand, EventType } from "../types";
+import type { BlobFace, EnergyBand, EventType } from "../types";
 import { band } from "../engine/energy";
 import { label } from "../engine/eventTypes";
 import { MIN_SKIPPABILITY } from "../engine/verdict";
@@ -26,6 +26,14 @@ const BAND_SEGMENTS: Record<EnergyBand, number> = {
   empty: 1,
 };
 
+const CHECKIN_OPTIONS: Array<{ level: number; face: BlobFace; label: string }> = [
+  { level: 20, face: "empty", label: "empty" },
+  { level: 40, face: "low", label: "low" },
+  { level: 60, face: "okay", label: "okay" },
+  { level: 80, face: "good", label: "good" },
+  { level: 100, face: "full", label: "full" },
+];
+
 function formatTime(mins: number): string {
   const h = Math.floor(mins / 60);
   const m = mins % 60;
@@ -43,6 +51,8 @@ export default function Home({ onOpenSettings, onOpenAsk }: HomeProps) {
     levelNow,
     multipliers,
     weekForecast,
+    checkIn,
+    lastCheckInDelta,
   } = useStore();
 
   const nowLevel = levelNow();
@@ -159,6 +169,34 @@ export default function Home({ onOpenSettings, onOpenAsk }: HomeProps) {
       <p className="learned-line">
         learned: <strong>{label(topType)}</strong> drains you <strong>{topVal.toFixed(1)}x</strong>
       </p>
+
+      <section className="section-card" aria-label="morning check-in">
+        <h2 className="section-label">how's your battery after yesterday?</h2>
+        <div className="checkin-row">
+          {CHECKIN_OPTIONS.map((opt) => {
+            const selected = lastCheckInDelta?.level === opt.level;
+            return (
+              <button
+                key={opt.level}
+                type="button"
+                className={`checkin-btn${selected ? " is-selected" : ""}`}
+                onClick={() => checkIn(opt.level)}
+                aria-label={`feel ${opt.label}, ${opt.level} percent`}
+              >
+                <Blob energy={opt.level} face={opt.face} size={46} />
+                <span className="checkin-label">{opt.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        {lastCheckInDelta && (
+          <p className="checkin-delta">
+            learned update: <strong>{label(lastCheckInDelta.type)}</strong>{" "}
+            {lastCheckInDelta.before.toFixed(2)}x -&gt;{" "}
+            <strong>{lastCheckInDelta.after.toFixed(2)}x</strong>
+          </p>
+        )}
+      </section>
 
       <section className="section-card" aria-label="today schedule">
         <h2 className="section-label">

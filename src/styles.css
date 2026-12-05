@@ -794,3 +794,44 @@ button {
   font-weight: 700;
   color: var(--primary);
 }
+
+.checkin-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.checkin-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  background: var(--canvas);
+  border: 2px solid transparent;
+}
+
+.checkin-btn.is-selected {
+  border-color: var(--primary);
+  background: var(--surface);
+}
+
+.checkin-label {
+  font-family: var(--font-rounded);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text2);
+}
+
+.checkin-delta {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--secondary);
+  text-align: center;
+}
+
+.checkin-delta strong {
+  color: var(--text);
+  font-weight: 700;
+}

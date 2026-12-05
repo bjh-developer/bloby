@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import type { CalEvent, Multipliers } from "./types";
+import type { CalEvent, EventType, Multipliers } from "./types";
 import { historyDays, learnedMultipliers, week } from "./engine/demoData";
 import { forecast, levelAt, startOfDay } from "./engine/energy";
 import { update } from "./engine/learning";
@@ -10,10 +10,18 @@ export const DEMO_TODAY_DATE = "2026-12-11";
 export const DEMO_NOW_MINUTES = 600; // Friday 10:00
 export const DEMO_TODAY_START = 80;
 
+export interface CheckInDelta {
+  type: EventType;
+  before: number;
+  after: number;
+  level: number;
+}
+
 interface StoreValue {
   multipliers: Multipliers;
   addedEvents: CalEvent[];
   checkIns: Record<string, number>;
+  lastCheckInDelta: CheckInDelta | null;
   calendarWeek: CalEvent[][] | null;
   calendarName: string | null;
   calendarLoading: boolean;
@@ -42,6 +50,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [multipliers, setMultipliers] = useState<Multipliers>(() => learnedMultipliers());
   const [addedEvents, setAddedEvents] = useState<CalEvent[]>([]);
   const [checkIns, setCheckIns] = useState<Record<string, number>>({});
+  const [lastCheckInDelta, setLastCheckInDelta] = useState<CheckInDelta | null>(null);
   const [calendarWeek, setCalendarWeek] = useState<CalEvent[][] | null>(null);
   const [calendarName, setCalendarName] = useState<string | null>(null);
   const [weekStartDate, setWeekStartDate] = useState<string>(DEMO_TODAY_DATE);
@@ -96,6 +105,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setMultipliers(learnedMultipliers());
     setAddedEvents([]);
     setCheckIns({});
+    setLastCheckInDelta(null);
     setCalendarWeek(null);
     setCalendarName(null);
     setWeekStartDate(DEMO_TODAY_DATE);
@@ -130,6 +140,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const after = update(before, thursday, 90, level);
       setMultipliers(after);
       setCheckIns((prev) => ({ ...prev, [weekStartDate]: level }));
+
+      const keys = new Set<EventType>([
+        ...(Object.keys(before) as EventType[]),
+        ...(Object.keys(after) as EventType[]),
+      ]);
+      let bestType: EventType = "helpingFriend";
+      let bestDiff = -1;
+      for (const k of keys) {
+        const b = before[k] ?? 1;
+        const a = after[k] ?? 1;
+        const diff = Math.abs(a - b);
+        if (diff > bestDiff) {
+          bestDiff = diff;
+          bestType = k;
+        }
+      }
+      setLastCheckInDelta({
+        type: bestType,
+        before: before[bestType] ?? 1,
+        after: after[bestType] ?? 1,
+        level,
+      });
+
       return { before, after };
     },
     [multipliers, weekStartDate]
@@ -140,6 +173,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       multipliers,
       addedEvents,
       checkIns,
+      lastCheckInDelta,
       calendarWeek,
       calendarName,
       calendarLoading,
@@ -165,6 +199,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       multipliers,
       addedEvents,
       checkIns,
+      lastCheckInDelta,
       calendarWeek,
       calendarName,
       calendarLoading,
