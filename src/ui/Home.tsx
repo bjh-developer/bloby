@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { BlobFace } from "../types";
 import { installAudioUnlock, primeAudioForAsyncPlay, speakAuto } from "../audio";
+import { connectGoogleCalendar } from "../calendar/google";
 import { band } from "../engine/energy";
 import { useStore } from "../store";
 import Blob from "./Blob";
@@ -53,6 +54,8 @@ export default function Home({ onOpenSettings, onOpenAsk, onOpenWeek }: HomeProp
     calendarName,
     calendarLoading,
     calendarError,
+    setCalendarLoaded,
+    setCalendarLoading,
     setCalendarError,
     levelNow,
   } = useStore();
@@ -121,6 +124,27 @@ export default function Home({ onOpenSettings, onOpenAsk, onOpenWeek }: HomeProp
     }
   };
 
+  useEffect(() => {
+    if (!calendarError) return;
+    const timer = window.setTimeout(() => setCalendarError(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [calendarError, setCalendarError]);
+
+  const handleRetryCalendar = () => {
+    setCalendarError(null);
+    connectGoogleCalendar({
+      onLoading: () => setCalendarLoading(true),
+      onSuccess: (loaded) => {
+        setCalendarLoaded(loaded);
+        setCalendarLoading(false);
+      },
+      onError: () => {
+        setCalendarLoading(false);
+        setCalendarError("couldn't reach google calendar, using the demo week");
+      },
+    });
+  };
+
   const handleOpenWeek = () => {
     try {
       window.localStorage.setItem("bloby_seen_week", "1");
@@ -162,10 +186,9 @@ export default function Home({ onOpenSettings, onOpenAsk, onOpenWeek }: HomeProp
           <button
             type="button"
             className="toast-dismiss"
-            onClick={() => setCalendarError(null)}
-            aria-label="dismiss notice"
+            onClick={handleRetryCalendar}
           >
-            ok
+            try again
           </button>
         </div>
       )}

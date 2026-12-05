@@ -33,18 +33,19 @@ export default function Settings({ onClose }: SettingsProps) {
       },
       onError: () => {
         setCalendarLoading(false);
-        setCalendarError("couldn't reach your calendar, using the demo week");
+        setCalendarError("couldn't reach google calendar, using the demo week");
         onClose();
       },
     });
   };
 
-  const handleUseDemo = () => {
+  const handleDisconnect = () => {
     useDemoWeek();
-    setNotice("switched back to demo week");
+    setNotice("disconnected, using demo week");
   };
 
   const handleReset = () => {
+    if (!window.confirm("reset the demo week and what bloby learned?")) return;
     resetDemo();
     setNotice("demo state restored");
   };
@@ -64,18 +65,36 @@ export default function Settings({ onClose }: SettingsProps) {
 
         <div className="stack-12">
           {calendarName ? (
-            <>
-              <div className="setting-row">
-                <span className="setting-label">connected: {calendarName}</span>
-              </div>
-              <button type="button" className="btn-secondary" onClick={handleUseDemo}>
-                use demo week
+            <div className="setting-row">
+              <span className="cal-connected-label">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="var(--verdict-accept)"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                <span>calendar connected</span>
+              </span>
+              <button type="button" className="disconnect-btn" onClick={handleDisconnect}>
+                disconnect
               </button>
-            </>
+            </div>
           ) : (
-            <button type="button" className="btn-primary" onClick={handleConnectCalendar}>
-              connect google calendar
-            </button>
+            <div>
+              <button type="button" className="btn-primary" onClick={handleConnectCalendar}>
+                connect google calendar
+              </button>
+              <p className="cal-honesty-note">
+                read-only. event titles and times go to gemini to rate them. nothing is stored.
+              </p>
+            </div>
           )}
 
           <label className="setting-row">

@@ -1347,3 +1347,37 @@ button {
     animation: none;
   }
 }
+
+/* U7: Settings honesty, connected row, and retry toast */
+.cal-honesty-note {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text);
+  opacity: 0.7;
+  text-align: center;
+}
+
+.cal-connected-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-rounded);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.disconnect-btn {
+  min-height: 44px;
+  padding: 0 8px;
+  font-family: var(--font-rounded);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.toast-dismiss {
+  white-space: nowrap;
+  padding: 0 8px;
+}
