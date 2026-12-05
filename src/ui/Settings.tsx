@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { connectGoogleCalendar } from "../calendar/google";
 import { useStore } from "../store";
 
 interface SettingsProps {
@@ -6,8 +7,42 @@ interface SettingsProps {
 }
 
 export default function Settings({ onClose }: SettingsProps) {
-  const { blobyTalks, setBlobyTalks, resetDemo } = useStore();
+  const {
+    blobyTalks,
+    setBlobyTalks,
+    calendarName,
+    setCalendarLoaded,
+    setCalendarLoading,
+    setCalendarError,
+    useDemoWeek,
+    resetDemo,
+  } = useStore();
   const [notice, setNotice] = useState<string | null>(null);
+
+  const handleConnectCalendar = () => {
+    setNotice(null);
+    setCalendarError(null);
+    connectGoogleCalendar({
+      onLoading: () => {
+        setCalendarLoading(true);
+        onClose();
+      },
+      onSuccess: (loaded) => {
+        setCalendarLoaded(loaded);
+        setCalendarLoading(false);
+      },
+      onError: () => {
+        setCalendarLoading(false);
+        setCalendarError("couldn't read your calendar, using the demo week");
+        onClose();
+      },
+    });
+  };
+
+  const handleUseDemo = () => {
+    useDemoWeek();
+    setNotice("switched back to demo week");
+  };
 
   const handleReset = () => {
     resetDemo();
@@ -28,6 +63,21 @@ export default function Settings({ onClose }: SettingsProps) {
         </div>
 
         <div className="stack-12">
+          {calendarName ? (
+            <>
+              <div className="setting-row">
+                <span className="setting-label">connected: {calendarName}</span>
+              </div>
+              <button type="button" className="btn-secondary" onClick={handleUseDemo}>
+                use demo week
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn-primary" onClick={handleConnectCalendar}>
+              connect google calendar
+            </button>
+          )}
+
           <label className="setting-row">
             <span className="setting-label">bloby talks</span>
             <input

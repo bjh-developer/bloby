@@ -4,7 +4,7 @@ import { apiExplain, apiSpeak } from "../api";
 import { label } from "../engine/eventTypes";
 import { defaultTone } from "../engine/parse";
 import { decide, MIN_SKIPPABILITY } from "../engine/verdict";
-import { dayIndexForDate, useStore } from "../store";
+import { useStore } from "../store";
 import type { InputSource } from "./AskSheet";
 import Blob from "./Blob";
 
@@ -73,12 +73,12 @@ export default function VerdictScreen({
   onBack,
   onAskAnother,
 }: VerdictScreenProps) {
-  const { blobyTalks, currentWeek, dayStart, multipliers } = useStore();
+  const { blobyTalks, currentWeek, dayIndexForDate, dayStart, multipliers } = useStore();
 
   const dayEvents = useMemo(() => {
     const idx = dayIndexForDate(askEvent.date);
     return currentWeek()[idx] ?? [];
-  }, [askEvent.date, currentWeek]);
+  }, [askEvent.date, currentWeek, dayIndexForDate]);
 
   const verdict = useMemo(() => {
     const start = dayStart(askEvent.date);

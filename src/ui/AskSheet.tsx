@@ -2,7 +2,7 @@ import { useRef, useState, type ChangeEvent } from "react";
 import type { CalEvent, ParsedRequest } from "../types";
 import { apiRead, type MediaPart } from "../api";
 import { toCalEvent } from "../engine/parse";
-import { useStore, WEEK_DATES, WEEK_LABELS } from "../store";
+import { useStore } from "../store";
 import Blob from "./Blob";
 
 interface ImageItem {
@@ -78,13 +78,8 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
-function shortDateLabel(iso: string, index: number): string {
-  const dayNum = iso.slice(8);
-  return `${WEEK_LABELS[index]} ${dayNum}`;
-}
-
 export default function AskSheet({ onClose, onResult }: AskSheetProps) {
-  const { levelNow } = useStore();
+  const { levelNow, weekDays } = useStore();
   const [images, setImages] = useState<ImageItem[]>([]);
   const [audio, setAudio] = useState<AudioItem | null>(null);
   const [recording, setRecording] = useState(false);
@@ -92,7 +87,7 @@ export default function AskSheet({ onClose, onResult }: AskSheetProps) {
   const [text, setText] = useState("");
   const [phase, setPhase] = useState<"input" | "reading" | "pick" | "napping">("input");
   const [parsed, setParsed] = useState<ParsedRequest | null>(null);
-  const [pickedDate, setPickedDate] = useState<string>(WEEK_DATES[1]);
+  const [pickedDate, setPickedDate] = useState<string>(() => weekDays[1]?.iso ?? weekDays[0]?.iso ?? "2026-12-12");
   const [pickedTime, setPickedTime] = useState<string>("14:00");
 
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -192,6 +187,8 @@ export default function AskSheet({ onClose, onResult }: AskSheetProps) {
         images: images.length > 0 ? images.map((i) => i.part) : undefined,
         audio: audio ? audio.part : undefined,
         text: text.trim() || undefined,
+        today: weekDays[0]?.iso,
+        weekday: weekDays[0]?.weekday,
       });
       const calEv = toCalEvent(result);
       if (calEv) {
@@ -199,7 +196,7 @@ export default function AskSheet({ onClose, onResult }: AskSheetProps) {
         return;
       }
       setParsed(result);
-      if (result.dateISO && WEEK_DATES.includes(result.dateISO as (typeof WEEK_DATES)[number])) {
+      if (result.dateISO && weekDays.some((d) => d.iso === result.dateISO)) {
         setPickedDate(result.dateISO);
       }
       if (result.startTime && /^\d{2}:\d{2}$/.test(result.startTime)) {
@@ -273,14 +270,14 @@ export default function AskSheet({ onClose, onResult }: AskSheetProps) {
             <div>
               <p className="field-label">day</p>
               <div className="chip-grid">
-                {WEEK_DATES.map((iso, i) => (
+                {weekDays.map((day) => (
                   <button
-                    key={iso}
+                    key={day.iso}
                     type="button"
-                    className={`day-chip${pickedDate === iso ? " is-selected" : ""}`}
-                    onClick={() => setPickedDate(iso)}
+                    className={`day-chip${pickedDate === day.iso ? " is-selected" : ""}`}
+                    onClick={() => setPickedDate(day.iso)}
                   >
-                    {shortDateLabel(iso, i)}
+                    {day.shortDay} {day.iso.slice(8)}
                   </button>
                 ))}
               </div>

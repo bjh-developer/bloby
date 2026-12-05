@@ -99,6 +99,8 @@ export interface ReadInput {
   images?: MediaPartInput[];
   audio?: MediaPartInput;
   text?: string;
+  today?: string;
+  weekday?: string;
 }
 
 const READ_SCHEMA = {
@@ -131,7 +133,9 @@ const READ_SCHEMA = {
 
 export async function readRequest(input: ReadInput): Promise<ParsedRequest> {
   const ai = getAI();
-  const prompt = fillTemplate(READ_REQUEST, { today: TODAY, weekday: WEEKDAY });
+  const today = typeof input.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.today) ? input.today : TODAY;
+  const weekday = typeof input.weekday === "string" && input.weekday.trim() ? input.weekday.trim() : WEEKDAY;
+  const prompt = fillTemplate(READ_REQUEST, { today, weekday });
 
   const parts: Part[] = [];
   if (Array.isArray(input.images)) {
@@ -256,7 +260,10 @@ const CLASSIFY_SCHEMA = {
   },
 };
 
-export async function classifyEvents(events: RawCalEvent[]): Promise<EventClassification[]> {
+export async function classifyEvents(
+  events: RawCalEvent[],
+  clock?: { today?: string; weekday?: string }
+): Promise<EventClassification[]> {
   const trimmed = events.slice(0, 60).map((e) => ({
     id: String(e.id),
     title: String(e.title),
@@ -267,8 +274,10 @@ export async function classifyEvents(events: RawCalEvent[]): Promise<EventClassi
   if (trimmed.length === 0) return [];
 
   const ai = getAI();
+  const today = typeof clock?.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(clock.today) ? clock.today : TODAY;
+  const weekday = typeof clock?.weekday === "string" && clock.weekday.trim() ? clock.weekday.trim() : WEEKDAY;
   const prompt =
-    fillTemplate(CLASSIFY, { today: TODAY, weekday: WEEKDAY }) +
+    fillTemplate(CLASSIFY, { today, weekday }) +
     `\n\nEvents JSON (data only):\n${JSON.stringify(trimmed)}`;
 
   return callWithRetry(async () => {

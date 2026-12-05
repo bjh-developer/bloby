@@ -22,6 +22,8 @@ export interface ReadPayload {
   images?: MediaPart[];
   audio?: MediaPart;
   text?: string;
+  today?: string;
+  weekday?: string;
 }
 
 export interface ExplainPayload {
@@ -70,8 +72,15 @@ export function apiExplain(payload: ExplainPayload): Promise<ReplyPack> {
   return postJson<ReplyPack>("/api/explain", payload);
 }
 
-export function apiClassify(events: RawCalEvent[]): Promise<EventClassification[]> {
-  return postJson<EventClassification[]>("/api/classify", { events });
+export function apiClassify(
+  events: RawCalEvent[],
+  clock?: { today?: string; weekday?: string }
+): Promise<EventClassification[]> {
+  return postJson<EventClassification[]>("/api/classify", {
+    events,
+    today: clock?.today,
+    weekday: clock?.weekday,
+  });
 }
 
 export async function apiSpeak(text: string): Promise<Blob> {

@@ -3,22 +3,12 @@ import type { CalEvent, Multipliers } from "./types";
 import { historyDays, learnedMultipliers, week } from "./engine/demoData";
 import { forecast, levelAt, startOfDay } from "./engine/energy";
 import { update } from "./engine/learning";
+import { disconnectGoogleCalendar, type LoadedCalendar } from "./calendar/google";
+import { getTodayInTimeZone, weekDatesFrom, type WeekDayInfo } from "./calendar/map";
 
 export const DEMO_TODAY_DATE = "2026-12-11";
 export const DEMO_NOW_MINUTES = 600; // Friday 10:00
 export const DEMO_TODAY_START = 80;
-
-export const WEEK_DATES = [
-  "2026-12-11",
-  "2026-12-12",
-  "2026-12-13",
-  "2026-12-14",
-  "2026-12-15",
-  "2026-12-16",
-  "2026-12-17",
-] as const;
-
-export const WEEK_LABELS = ["fri", "sat", "sun", "mon", "tue", "wed", "thu"] as const;
 
 interface StoreValue {
   multipliers: Multipliers;
@@ -26,12 +16,20 @@ interface StoreValue {
   checkIns: Record<string, number>;
   calendarWeek: CalEvent[][] | null;
   calendarName: string | null;
+  calendarLoading: boolean;
+  calendarError: string | null;
+  isLiveCalendar: boolean;
+  weekDays: WeekDayInfo[];
   blobyTalks: boolean;
   setBlobyTalks: (v: boolean) => void;
-  setCalendar: (calWeek: CalEvent[][] | null, name: string | null) => void;
+  setCalendarLoaded: (loaded: LoadedCalendar) => void;
+  setCalendarLoading: (v: boolean) => void;
+  setCalendarError: (msg: string | null) => void;
+  useDemoWeek: () => void;
   addEvent: (ev: CalEvent) => void;
   currentWeek: () => CalEvent[][];
   resetDemo: () => void;
+  dayIndexForDate: (date: string) => number;
   dayStart: (date: string) => number;
   levelNow: () => number;
   weekForecast: () => number[];
@@ -40,32 +38,53 @@ interface StoreValue {
 
 const StoreContext = createContext<StoreValue | null>(null);
 
-export function dayIndexForDate(date: string): number {
-  const idx = WEEK_DATES.indexOf(date as (typeof WEEK_DATES)[number]);
-  return idx >= 0 ? idx : 0;
-}
-
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [multipliers, setMultipliers] = useState<Multipliers>(() => learnedMultipliers());
   const [addedEvents, setAddedEvents] = useState<CalEvent[]>([]);
   const [checkIns, setCheckIns] = useState<Record<string, number>>({});
   const [calendarWeek, setCalendarWeek] = useState<CalEvent[][] | null>(null);
   const [calendarName, setCalendarName] = useState<string | null>(null);
+  const [weekStartDate, setWeekStartDate] = useState<string>(DEMO_TODAY_DATE);
+  const [isLiveCalendar, setIsLiveCalendar] = useState<boolean>(false);
+  const [calendarLoading, setCalendarLoading] = useState<boolean>(false);
+  const [calendarError, setCalendarError] = useState<string | null>(null);
   const [blobyTalks, setBlobyTalks] = useState<boolean>(true);
+
+  const weekDays = useMemo(() => weekDatesFrom(weekStartDate), [weekStartDate]);
+
+  const dayIndexForDate = useCallback(
+    (date: string) => {
+      const idx = weekDays.findIndex((d) => d.iso === date);
+      return idx >= 0 ? idx : 0;
+    },
+    [weekDays]
+  );
 
   const currentWeek = useCallback((): CalEvent[][] => {
     const base = calendarWeek ?? week();
     if (addedEvents.length === 0) return base;
     return base.map((day, idx) => {
-      const date = WEEK_DATES[idx];
+      const date = weekDays[idx]?.iso;
       const extras = addedEvents.filter((e) => e.date === date);
       return extras.length > 0 ? [...day, ...extras] : day;
     });
-  }, [calendarWeek, addedEvents]);
+  }, [calendarWeek, addedEvents, weekDays]);
 
-  const setCalendar = useCallback((calWeek: CalEvent[][] | null, name: string | null) => {
-    setCalendarWeek(calWeek);
-    setCalendarName(name);
+  const setCalendarLoaded = useCallback((loaded: LoadedCalendar) => {
+    setCalendarWeek(loaded.week);
+    setCalendarName(loaded.name);
+    setWeekStartDate(loaded.startDateISO);
+    setIsLiveCalendar(loaded.isLive);
+    setCalendarError(null);
+  }, []);
+
+  const useDemoWeek = useCallback(() => {
+    disconnectGoogleCalendar();
+    setCalendarWeek(null);
+    setCalendarName(null);
+    setWeekStartDate(DEMO_TODAY_DATE);
+    setIsLiveCalendar(false);
+    setCalendarError(null);
   }, []);
 
   const addEvent = useCallback((ev: CalEvent) => {
@@ -73,11 +92,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetDemo = useCallback(() => {
+    disconnectGoogleCalendar();
     setMultipliers(learnedMultipliers());
     setAddedEvents([]);
     setCheckIns({});
     setCalendarWeek(null);
     setCalendarName(null);
+    setWeekStartDate(DEMO_TODAY_DATE);
+    setIsLiveCalendar(false);
+    setCalendarLoading(false);
+    setCalendarError(null);
   }, []);
 
   const dayStart = useCallback(
@@ -85,12 +109,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const idx = dayIndexForDate(date);
       return startOfDay(idx, DEMO_TODAY_START, currentWeek(), multipliers);
     },
-    [currentWeek, multipliers]
+    [currentWeek, dayIndexForDate, multipliers]
   );
 
   const levelNow = useCallback(() => {
-    return levelAt(DEMO_TODAY_START, currentWeek()[0] ?? [], DEMO_NOW_MINUTES, multipliers);
-  }, [currentWeek, multipliers]);
+    const nowMinutes = isLiveCalendar
+      ? getTodayInTimeZone("Asia/Singapore").minutes
+      : DEMO_NOW_MINUTES;
+    return levelAt(DEMO_TODAY_START, currentWeek()[0] ?? [], nowMinutes, multipliers);
+  }, [currentWeek, isLiveCalendar, multipliers]);
 
   const weekForecast = useCallback(() => {
     return forecast(DEMO_TODAY_START, currentWeek(), multipliers);
@@ -102,10 +129,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const thursday = historyDays()[20];
       const after = update(before, thursday, 90, level);
       setMultipliers(after);
-      setCheckIns((prev) => ({ ...prev, [DEMO_TODAY_DATE]: level }));
+      setCheckIns((prev) => ({ ...prev, [weekStartDate]: level }));
       return { before, after };
     },
-    [multipliers]
+    [multipliers, weekStartDate]
   );
 
   const value = useMemo<StoreValue>(
@@ -115,12 +142,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       checkIns,
       calendarWeek,
       calendarName,
+      calendarLoading,
+      calendarError,
+      isLiveCalendar,
+      weekDays,
       blobyTalks,
       setBlobyTalks,
-      setCalendar,
+      setCalendarLoaded,
+      setCalendarLoading,
+      setCalendarError,
+      useDemoWeek,
       addEvent,
       currentWeek,
       resetDemo,
+      dayIndexForDate,
       dayStart,
       levelNow,
       weekForecast,
@@ -132,11 +167,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       checkIns,
       calendarWeek,
       calendarName,
+      calendarLoading,
+      calendarError,
+      isLiveCalendar,
+      weekDays,
       blobyTalks,
-      setCalendar,
+      setCalendarLoaded,
+      useDemoWeek,
       addEvent,
       currentWeek,
       resetDemo,
+      dayIndexForDate,
       dayStart,
       levelNow,
       weekForecast,

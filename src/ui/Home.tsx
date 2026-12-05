@@ -1,7 +1,8 @@
 import type { EnergyBand, EventType } from "../types";
 import { band } from "../engine/energy";
 import { label } from "../engine/eventTypes";
-import { useStore, WEEK_LABELS } from "../store";
+import { MIN_SKIPPABILITY } from "../engine/verdict";
+import { useStore } from "../store";
 import Blob from "./Blob";
 
 interface HomeProps {
@@ -32,7 +33,17 @@ function formatTime(mins: number): string {
 }
 
 export default function Home({ onOpenSettings, onOpenAsk }: HomeProps) {
-  const { calendarName, currentWeek, levelNow, multipliers, weekForecast } = useStore();
+  const {
+    calendarName,
+    calendarLoading,
+    calendarError,
+    setCalendarError,
+    currentWeek,
+    weekDays,
+    levelNow,
+    multipliers,
+    weekForecast,
+  } = useStore();
 
   const nowLevel = levelNow();
   const roundedNow = Math.round(nowLevel);
@@ -41,7 +52,6 @@ export default function Home({ onOpenSettings, onOpenAsk }: HomeProps) {
   const ends = weekForecast();
   const todayEvents = currentWeek()[0] ?? [];
 
-  // Pick the strongest learned drain multiplier to show
   let topType: EventType = "helpingFriend";
   let topVal = multipliers.helpingFriend ?? 1;
   for (const [k, v] of Object.entries(multipliers) as [EventType, number][]) {
@@ -82,39 +92,62 @@ export default function Home({ onOpenSettings, onOpenAsk }: HomeProps) {
         </button>
       </header>
 
-      <section className="hero-card" aria-label={`Energy ${roundedNow}, ${nowBand}`}>
-        <Blob energy={nowLevel} size={220} />
-
-        <div className="energy-readout">
-          <span className="energy-number">{roundedNow}</span>
-          <span className="energy-band-pill">
-            <span className="energy-segments" aria-hidden="true">
-              {[0, 1, 2, 3, 4].map((idx) => (
-                <span
-                  key={idx}
-                  className="energy-seg"
-                  style={idx < segCount ? { background: BAND_COLOR[nowBand] } : undefined}
-                />
-              ))}
-            </span>
-            <span>{nowBand}</span>
-          </span>
+      {calendarError && (
+        <div className="toast-line" role="status">
+          <span>{calendarError}</span>
+          <button
+            type="button"
+            className="toast-dismiss"
+            onClick={() => setCalendarError(null)}
+            aria-label="dismiss notice"
+          >
+            ok
+          </button>
         </div>
+      )}
+
+      <section className="hero-card" aria-label={`Energy ${roundedNow}, ${nowBand}`}>
+        {calendarLoading ? (
+          <div className="state-box">
+            <Blob energy={nowLevel} face="thinking" size={200} />
+            <p className="state-text">reading your calendar…</p>
+          </div>
+        ) : (
+          <>
+            <Blob energy={nowLevel} size={220} />
+
+            <div className="energy-readout">
+              <span className="energy-number">{roundedNow}</span>
+              <span className="energy-band-pill">
+                <span className="energy-segments" aria-hidden="true">
+                  {[0, 1, 2, 3, 4].map((idx) => (
+                    <span
+                      key={idx}
+                      className="energy-seg"
+                      style={idx < segCount ? { background: BAND_COLOR[nowBand] } : undefined}
+                    />
+                  ))}
+                </span>
+                <span>{nowBand}</span>
+              </span>
+            </div>
+          </>
+        )}
       </section>
 
       <section className="section-card" aria-label="7-day forecast">
         <h2 className="section-label">this week (end of day)</h2>
         <div className="week-strip">
-          {WEEK_LABELS.map((dayName, i) => {
+          {weekDays.map((day, i) => {
             const val = Math.round(ends[i] ?? 80);
             const b = band(ends[i] ?? 80);
             return (
               <div
-                key={dayName}
+                key={day.iso}
                 className={`day-capsule${i === 0 ? " is-today" : ""}`}
-                aria-label={`${dayName} ${val} percent, ${b}`}
+                aria-label={`${day.shortDay} ${val} percent, ${b}`}
               >
-                <span className="day-label">{dayName}</span>
+                <span className="day-label">{day.shortDay}</span>
                 <span className="day-bar" style={{ background: BAND_COLOR[b] }} />
                 <span className="day-val">{val}</span>
               </div>
@@ -127,15 +160,27 @@ export default function Home({ onOpenSettings, onOpenAsk }: HomeProps) {
         learned: <strong>{label(topType)}</strong> drains you <strong>{topVal.toFixed(1)}x</strong>
       </p>
 
-      {todayEvents.length > 0 && (
-        <section className="section-card" aria-label="today schedule">
-          <h2 className="section-label">friday schedule</h2>
+      <section className="section-card" aria-label="today schedule">
+        <h2 className="section-label">
+          {weekDays[0]?.weekday.toLowerCase() ?? "today"} schedule
+        </h2>
+        {todayEvents.length > 0 ? (
           <div className="event-list">
             {todayEvents.map((ev) => (
               <div key={ev.id} className="event-row">
                 <div>
                   <div className="event-title">{ev.title}</div>
-                  <div className="event-meta">{label(ev.type)}</div>
+                  <div className="event-meta">
+                    {calendarName
+                      ? `gemini: ${label(ev.type)}, ${
+                          ev.isFixed
+                            ? "fixed"
+                            : ev.skippability >= MIN_SKIPPABILITY
+                            ? "skippable"
+                            : "not skippable"
+                        }`
+                      : label(ev.type)}
+                  </div>
                 </div>
                 <span className="event-time">
                   {formatTime(ev.start)}-{formatTime(ev.end)}
@@ -143,8 +188,10 @@ export default function Home({ onOpenSettings, onOpenAsk }: HomeProps) {
               </div>
             ))}
           </div>
-        </section>
-      )}
+        ) : (
+          <p className="subtitle">no events today</p>
+        )}
+      </section>
 
       <button type="button" className="fab-ask" onClick={onOpenAsk}>
         <svg

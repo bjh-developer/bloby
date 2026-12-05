@@ -49,6 +49,8 @@ app.post("/api/read", async (req, res) => {
       images: body.images,
       audio: body.audio,
       text: body.text,
+      today: typeof body.today === "string" ? body.today : undefined,
+      weekday: typeof body.weekday === "string" ? body.weekday : undefined,
     });
     res.json(parsed);
   } catch {
@@ -87,7 +89,10 @@ app.post("/api/classify", async (req, res) => {
       res.status(400).json({ error: "missing events array" });
       return;
     }
-    const ratings = await classifyEvents(body.events);
+    const ratings = await classifyEvents(body.events, {
+      today: typeof body.today === "string" ? body.today : undefined,
+      weekday: typeof body.weekday === "string" ? body.weekday : undefined,
+    });
     res.json(ratings);
   } catch {
     res.status(503).json({ error: "napping" });
