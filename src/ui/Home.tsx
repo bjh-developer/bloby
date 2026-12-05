@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import type { BlobFace } from "../types";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import type { BlobFace, EnergyBand } from "../types";
 import { installAudioUnlock, primeAudioForAsyncPlay, speakAuto } from "../audio";
 import { connectGoogleCalendar } from "../calendar/google";
 import { band } from "../engine/energy";
@@ -47,6 +47,14 @@ function hasSeenWeek(): boolean {
     return false;
   }
 }
+
+const MOOD_GLOW: Record<EnergyBand, string> = {
+  empty: "#ffd6c4",
+  low: "#ffd6c4",
+  okay: "#ffe9c7",
+  good: "#d7f2e6",
+  full: "#d7f2e6",
+};
 
 export default function Home({ onOpenSettings, onOpenAsk, onOpenWeek }: HomeProps) {
   const {
@@ -156,7 +164,10 @@ export default function Home({ onOpenSettings, onOpenAsk, onOpenWeek }: HomeProp
   };
 
   return (
-    <main className="home-shell">
+    <main
+      className="home-shell"
+      style={{ "--mood-glow": MOOD_GLOW[nowBand] } as CSSProperties}
+    >
       {!calendarName && <span className="demo-pill">demo week</span>}
 
       <button

@@ -844,7 +844,7 @@ button {
 .blob-breathe {
   transform-box: fill-box;
   transform-origin: center bottom;
-  animation: blobBreathe 3.4s ease-in-out infinite;
+  animation: blobBreathe 4s ease-in-out infinite;
 }
 
 .blob-squish {
@@ -868,10 +868,10 @@ button {
 @keyframes blobBreathe {
   0%,
   100% {
-    transform: scale(1, 1);
+    transform: translateY(0) scale(1, 1);
   }
   50% {
-    transform: scale(0.985, 1.028);
+    transform: translateY(-6px) scale(0.99, 1.02);
   }
 }
 
@@ -948,6 +948,8 @@ button {
   justify-content: center;
   padding: calc(env(safe-area-inset-top) + 64px) 16px calc(env(safe-area-inset-bottom) + 96px);
   position: relative;
+  background: radial-gradient(60% 40% at 50% 42%, var(--mood-glow, #d7f2e6), transparent 70%),
+    var(--canvas);
 }
 
 .home-gear {
