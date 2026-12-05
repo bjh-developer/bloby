@@ -26,10 +26,17 @@ export default function App() {
           parsed={activeAsk.parsed}
           askEvent={activeAsk.askEvent}
           source={activeAsk.source}
-          onBack={() => setActiveAsk(null)}
-          onAskAnother={() => {
+          onBack={() => {
+            window.scrollTo(0, 0);
             setActiveAsk(null);
-            setAskOpen(true);
+          }}
+          onAskAnother={() => {
+            window.scrollTo(0, 0);
+            setActiveAsk(null);
+            window.requestAnimationFrame(() => {
+              window.scrollTo(0, 0);
+              setAskOpen(true);
+            });
           }}
         />
       ) : (
@@ -44,6 +51,7 @@ export default function App() {
         <AskSheet
           onClose={() => setAskOpen(false)}
           onResult={(parsed, askEvent, source) => {
+            window.scrollTo(0, 0);
             setAskOpen(false);
             setActiveAsk({ parsed, askEvent, source });
           }}

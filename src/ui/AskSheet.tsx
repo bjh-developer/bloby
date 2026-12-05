@@ -301,8 +301,15 @@ export default function AskSheet({ onClose, onResult }: AskSheetProps) {
 
         {phase === "reading" && (
           <div className="state-box">
-            <Blob energy={levelNow()} face="thinking" size={180} />
-            <p className="state-text">{audio ? "listening…" : "reading…"}</p>
+            <Blob energy={levelNow()} face="okay" size={180} />
+            <p className="state-text">
+              {audio ? "bloby is listening" : "bloby is thinking"}
+              <span className="loading-dots" aria-hidden="true">
+                <span>.</span>
+                <span>.</span>
+                <span>.</span>
+              </span>
+            </p>
           </div>
         )}
 

@@ -436,7 +436,11 @@ export default function VerdictScreen({
         <h2 className="section-label">{replyHeading}</h2>
 
         {!pack && !replyError && (
-          <p className="reply-placeholder">writing replies…</p>
+          <div className="skeleton-stack" aria-label="writing replies">
+            <div className="skeleton-bar" style={{ width: "92%" }} />
+            <div className="skeleton-bar" style={{ width: "76%" }} />
+            <div className="skeleton-bar" style={{ width: "58%" }} />
+          </div>
         )}
 
         {replyError && (
