@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { connectGoogleCalendar } from "../calendar/google";
+import { useState, type ChangeEvent } from "react";
+import { connectGoogleCalendar, switchGoogleCalendar } from "../calendar/google";
 import { useStore } from "../store";
 
 interface SettingsProps {
@@ -11,6 +11,8 @@ export default function Settings({ onClose }: SettingsProps) {
     blobyTalks,
     setBlobyTalks,
     calendarName,
+    calendarId,
+    availableCalendars,
     setCalendarLoaded,
     setCalendarLoading,
     setCalendarError,
@@ -39,6 +41,23 @@ export default function Settings({ onClose }: SettingsProps) {
     });
   };
 
+  const handleSwitchCalendar = async (e: ChangeEvent<HTMLSelectElement>) => {
+    const nextId = e.target.value;
+    if (!nextId || nextId === calendarId) return;
+    setNotice(null);
+    setCalendarError(null);
+    setCalendarLoading(true);
+    onClose();
+    try {
+      const loaded = await switchGoogleCalendar(nextId);
+      setCalendarLoaded(loaded);
+    } catch {
+      setCalendarError("couldn't reach google calendar, using the demo week");
+    } finally {
+      setCalendarLoading(false);
+    }
+  };
+
   const handleDisconnect = () => {
     useDemoWeek();
     setNotice("disconnected, using demo week");
@@ -65,26 +84,49 @@ export default function Settings({ onClose }: SettingsProps) {
 
         <div className="stack-12">
           {calendarName ? (
-            <div className="setting-row">
-              <span className="cal-connected-label">
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="var(--verdict-accept)"
-                  strokeWidth="2.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-                <span>calendar connected</span>
-              </span>
-              <button type="button" className="disconnect-btn" onClick={handleDisconnect}>
-                disconnect
-              </button>
+            <div className="stack-8">
+              <div className="setting-row">
+                <span className="cal-connected-label">
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="var(--verdict-accept)"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  <span>calendar connected</span>
+                </span>
+                <button type="button" className="disconnect-btn" onClick={handleDisconnect}>
+                  disconnect
+                </button>
+              </div>
+
+              {availableCalendars.length > 0 && (
+                <div className="cal-picker-wrap">
+                  <label className="field-label" htmlFor="calendar-select">
+                    reading from
+                  </label>
+                  <select
+                    id="calendar-select"
+                    className="cal-select"
+                    value={calendarId ?? ""}
+                    onChange={handleSwitchCalendar}
+                  >
+                    {availableCalendars.map((cal) => (
+                      <option key={cal.id} value={cal.id}>
+                        {cal.summary}
+                        {cal.primary ? " (primary)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
           ) : (
             <div>

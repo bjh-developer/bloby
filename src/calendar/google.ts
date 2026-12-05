@@ -20,42 +20,73 @@ const SCOPES =
 const DEMO_WEEK_START = "2026-12-11";
 
 let accessToken: string | null = null;
+let cachedCalendars: CalendarOption[] = [];
 
 interface CalendarListEntry {
-  id: string;
+  id?: string;
   summary?: string;
+  primary?: boolean;
+  deleted?: boolean;
+}
+
+export interface CalendarOption {
+  id: string;
+  summary: string;
   primary?: boolean;
 }
 
 export interface LoadedCalendar {
   week: CalEvent[][];
   name: string;
+  selectedId: string;
+  calendars: CalendarOption[];
   startDateISO: string;
   isLive: boolean;
 }
 
-async function loadWeek(token: string): Promise<LoadedCalendar> {
-  const headers = { Authorization: `Bearer ${token}` };
-
-  const listRes = await fetch("https://www.googleapis.com/calendar/v3/users/me/calendarList", {
-    headers,
+async function fetchCalendarList(token: string): Promise<CalendarOption[]> {
+  const res = await fetch("https://www.googleapis.com/calendar/v3/users/me/calendarList", {
+    headers: { Authorization: `Bearer ${token}` },
   });
-  if (!listRes.ok) {
+  if (!res.ok) {
     throw new Error("calendarList failed");
   }
-  const listData = (await listRes.json()) as { items?: CalendarListEntry[] };
-  const calendars = listData.items ?? [];
+  const data = (await res.json()) as { items?: CalendarListEntry[] };
+  const list: CalendarOption[] = (data.items ?? [])
+    .filter((c): c is CalendarListEntry & { id: string } => Boolean(c.id && !c.deleted))
+    .map((c) => ({
+      id: c.id,
+      summary: (c.summary ?? "calendar").trim() || "calendar",
+      primary: Boolean(c.primary),
+    }));
+  cachedCalendars = list;
+  return list;
+}
 
-  const demoCal = calendars.find(
-    (c) => (c.summary ?? "").trim().toLowerCase() === "bloby demo"
-  );
-  const target = demoCal ?? calendars.find((c) => c.primary) ?? calendars[0];
+async function loadWeek(token: string, preferredId?: string): Promise<LoadedCalendar> {
+  const headers = { Authorization: `Bearer ${token}` };
+  const calendars =
+    preferredId && cachedCalendars.length > 0
+      ? cachedCalendars
+      : await fetchCalendarList(token);
 
-  if (!target?.id) {
+  let target: CalendarOption | undefined;
+  if (preferredId) {
+    target = calendars.find((c) => c.id === preferredId);
+  }
+  if (!target) {
+    target =
+      calendars.find((c) => c.summary.toLowerCase() === "bloby demo") ??
+      calendars.find((c) => c.primary) ??
+      calendars[0];
+  }
+
+  if (!target) {
     throw new Error("no calendar found");
   }
 
-  const isLive = !demoCal;
+  const isDemoCal = target.summary.toLowerCase() === "bloby demo";
+  const isLive = !isDemoCal;
   const nowSg = getTodayInTimeZone("Asia/Singapore");
   const startDateISO = isLive ? nowSg.dateISO : DEMO_WEEK_START;
   const endDateISO = addDaysISO(startDateISO, 7);
@@ -73,15 +104,15 @@ async function loadWeek(token: string): Promise<LoadedCalendar> {
   const evData = (await evRes.json()) as { items?: GoogleCalendarEventItem[] };
   const raw = mapGoogleEvents(evData.items ?? [], "Asia/Singapore");
 
-  const name = (target.summary ?? "primary").trim() || "primary";
-
   if (raw.length === 0) {
-    if (!isLive) {
+    if (isDemoCal) {
       throw new Error("empty demo calendar week");
     }
     return {
       week: [[], [], [], [], [], [], []],
-      name,
+      name: target.summary,
+      selectedId: target.id,
+      calendars,
       startDateISO,
       isLive: true,
     };
@@ -93,7 +124,9 @@ async function loadWeek(token: string): Promise<LoadedCalendar> {
 
   return {
     week: grouped,
-    name,
+    name: target.summary,
+    selectedId: target.id,
+    calendars,
     startDateISO,
     isLive,
   };
@@ -136,6 +169,13 @@ export function connectGoogleCalendar(callbacks: ConnectCallbacks): void {
   }
 }
 
+export async function switchGoogleCalendar(calendarId: string): Promise<LoadedCalendar> {
+  if (!accessToken) {
+    throw new Error("not connected");
+  }
+  return loadWeek(accessToken, calendarId);
+}
+
 export function disconnectGoogleCalendar(): void {
   if (accessToken && typeof google !== "undefined" && google?.accounts?.oauth2?.revoke) {
     try {
@@ -145,4 +185,5 @@ export function disconnectGoogleCalendar(): void {
     }
   }
   accessToken = null;
+  cachedCalendars = [];
 }

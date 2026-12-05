@@ -3,7 +3,11 @@ import type { CalEvent, EventType, Multipliers } from "./types";
 import { historyDays, learnedMultipliers, week } from "./engine/demoData";
 import { forecast, levelAt, startOfDay } from "./engine/energy";
 import { update } from "./engine/learning";
-import { disconnectGoogleCalendar, type LoadedCalendar } from "./calendar/google";
+import {
+  disconnectGoogleCalendar,
+  type CalendarOption,
+  type LoadedCalendar,
+} from "./calendar/google";
 import { getTodayInTimeZone, weekDatesFrom, type WeekDayInfo } from "./calendar/map";
 
 export const DEMO_TODAY_DATE = "2026-12-11";
@@ -24,6 +28,8 @@ interface StoreValue {
   lastCheckInDelta: CheckInDelta | null;
   calendarWeek: CalEvent[][] | null;
   calendarName: string | null;
+  calendarId: string | null;
+  availableCalendars: CalendarOption[];
   calendarLoading: boolean;
   calendarError: string | null;
   isLiveCalendar: boolean;
@@ -53,6 +59,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [lastCheckInDelta, setLastCheckInDelta] = useState<CheckInDelta | null>(null);
   const [calendarWeek, setCalendarWeek] = useState<CalEvent[][] | null>(null);
   const [calendarName, setCalendarName] = useState<string | null>(null);
+  const [calendarId, setCalendarId] = useState<string | null>(null);
+  const [availableCalendars, setAvailableCalendars] = useState<CalendarOption[]>([]);
   const [weekStartDate, setWeekStartDate] = useState<string>(DEMO_TODAY_DATE);
   const [isLiveCalendar, setIsLiveCalendar] = useState<boolean>(false);
   const [calendarLoading, setCalendarLoading] = useState<boolean>(false);
@@ -82,6 +90,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const setCalendarLoaded = useCallback((loaded: LoadedCalendar) => {
     setCalendarWeek(loaded.week);
     setCalendarName(loaded.name);
+    setCalendarId(loaded.selectedId);
+    setAvailableCalendars(loaded.calendars);
     setWeekStartDate(loaded.startDateISO);
     setIsLiveCalendar(loaded.isLive);
     setCalendarError(null);
@@ -91,6 +101,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     disconnectGoogleCalendar();
     setCalendarWeek(null);
     setCalendarName(null);
+    setCalendarId(null);
+    setAvailableCalendars([]);
     setWeekStartDate(DEMO_TODAY_DATE);
     setIsLiveCalendar(false);
     setCalendarError(null);
@@ -108,6 +120,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setLastCheckInDelta(null);
     setCalendarWeek(null);
     setCalendarName(null);
+    setCalendarId(null);
+    setAvailableCalendars([]);
     setWeekStartDate(DEMO_TODAY_DATE);
     setIsLiveCalendar(false);
     setCalendarLoading(false);
@@ -176,6 +190,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       lastCheckInDelta,
       calendarWeek,
       calendarName,
+      calendarId,
+      availableCalendars,
       calendarLoading,
       calendarError,
       isLiveCalendar,
@@ -202,6 +218,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       lastCheckInDelta,
       calendarWeek,
       calendarName,
+      calendarId,
+      availableCalendars,
       calendarLoading,
       calendarError,
       isLiveCalendar,
