@@ -794,16 +794,25 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
           </div>
         )}
 
-        {/* Idle & compose score pill */}
+        {/* Idle & compose battery bar button */}
         {!calendarLoading && (mode === "idle" || mode === "compose") && (
           <button
             type="button"
             className="home-score-btn"
             onClick={onOpenWeek}
-            aria-label="see this week"
+            aria-label={`energy ${roundedNow} percent, ${nowBand}, tap to see this week`}
           >
-            <span className="energy-number">{roundedNow}</span>
-            <span className="score-sub">left now · {nowBand}</span>
+            <div className="home-battery-row" aria-hidden="true">
+              <div className="home-battery-track">
+                <div
+                  className="home-battery-fill"
+                  style={{ width: `${roundedNow}%`, background: barColorForBand(nowBand) }}
+                />
+                <span className="home-battery-num">{roundedNow}</span>
+              </div>
+              <span className="home-battery-cap" />
+            </div>
+            <span className="score-sub">energy left now · {nowBand}</span>
             <span className="score-week-cue">
               <span>this week</span>
               <svg
@@ -854,6 +863,15 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
 
             <section className="hero-card" style={{ width: "100%", padding: "16px" }}>
               <div className="verdict-bar-wrap" style={{ marginTop: 0 }} aria-label={`projected battery ${barBand}`}>
+                <span className="verdict-bar-caption">
+                  {verdict.kind === "swap"
+                    ? `remaining energy for ${dateMeta.dayShort} after swapping`
+                    : verdict.kind === "counter"
+                    ? `remaining energy for ${dateMeta.dayShort} with shorter slot`
+                    : verdict.kind === "decline"
+                    ? `remaining energy for ${dateMeta.dayShort} if you said yes`
+                    : `remaining energy for ${dateMeta.dayShort} after this`}
+                </span>
                 <div className="verdict-bar-track">
                   <div
                     className="verdict-bar-fill"
