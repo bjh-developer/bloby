@@ -1670,3 +1670,40 @@ button {
   border-radius: 3px;
   transition: height 0.3s ease-out;
 }
+
+/* Tactile button affordance for check-in faces and day chips */
+.week-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.tap-cue {
+  font-family: var(--font-rounded);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+  white-space: nowrap;
+}
+
+.checkin-btn,
+.week-chip-btn {
+  background: var(--surface);
+  border: 1.5px solid rgba(43, 34, 51, 0.16);
+  border-bottom: 3px solid rgba(43, 34, 51, 0.22);
+  transition: transform 0.1s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.checkin-btn:active,
+.week-chip-btn:active {
+  transform: translateY(1px) scale(0.97);
+}
+
+.checkin-btn.is-selected,
+.week-chip-btn.is-selected {
+  border-color: var(--primary);
+  border-bottom-color: var(--primary);
+  background: rgba(194, 65, 12, 0.08);
+}

@@ -89,7 +89,12 @@ export default function WeekSheet({ onClose }: WeekSheetProps) {
 
         <div className="stack-16">
           <section className="section-card week-card" aria-label="Morning check-in">
-            <h3 className="section-label">How's your battery after yesterday?</h3>
+            <div className="week-section-head">
+              <h3 className="section-label" style={{ marginBottom: 0 }}>
+                How's your battery after yesterday?
+              </h3>
+              <span className="tap-cue">Tap one</span>
+            </div>
             <div className="checkin-row">
               {CHECKIN_OPTIONS.map((opt) => {
                 const selected = lastCheckInDelta?.level === opt.level;
@@ -110,7 +115,12 @@ export default function WeekSheet({ onClose }: WeekSheetProps) {
           </section>
 
           <section className="section-card week-card" aria-label="How each day ends">
-            <h3 className="section-label">How each day ends</h3>
+            <div className="week-section-head">
+              <h3 className="section-label" style={{ marginBottom: 0 }}>
+                How each day ends
+              </h3>
+              <span className="tap-cue">Tap a day</span>
+            </div>
             <div className="week-chip-row">
               {weekDays.map((day, i) => {
                 const endVal = Math.max(0, Math.min(100, ends[i] ?? 80));
