@@ -1,0 +1,167 @@
+import type { EnergyBand, EventType } from "../types";
+import { band } from "../engine/energy";
+import { label } from "../engine/eventTypes";
+import { useStore, WEEK_LABELS } from "../store";
+import Blob from "./Blob";
+
+interface HomeProps {
+  onOpenSettings: () => void;
+  onOpenAsk: () => void;
+}
+
+const BAND_COLOR: Record<EnergyBand, string> = {
+  full: "var(--energy-full)",
+  good: "var(--energy-good)",
+  okay: "var(--energy-okay)",
+  low: "var(--energy-low)",
+  empty: "var(--energy-empty)",
+};
+
+const BAND_SEGMENTS: Record<EnergyBand, number> = {
+  full: 5,
+  good: 4,
+  okay: 3,
+  low: 2,
+  empty: 1,
+};
+
+function formatTime(mins: number): string {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+export default function Home({ onOpenSettings, onOpenAsk }: HomeProps) {
+  const { calendarName, currentWeek, levelNow, multipliers, weekForecast } = useStore();
+
+  const nowLevel = levelNow();
+  const roundedNow = Math.round(nowLevel);
+  const nowBand = band(nowLevel);
+  const segCount = BAND_SEGMENTS[nowBand];
+  const ends = weekForecast();
+  const todayEvents = currentWeek()[0] ?? [];
+
+  // Pick the strongest learned drain multiplier to show
+  let topType: EventType = "helpingFriend";
+  let topVal = multipliers.helpingFriend ?? 1;
+  for (const [k, v] of Object.entries(multipliers) as [EventType, number][]) {
+    if (v > topVal) {
+      topType = k;
+      topVal = v;
+    }
+  }
+
+  return (
+    <main className="app-shell">
+      <header className="top-bar">
+        <div>
+          <h1 className="page-title">today</h1>
+          <p className="subtitle">
+            {calendarName ? `google calendar: ${calendarName}` : "demo week"}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onOpenSettings}
+          aria-label="open settings"
+        >
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+      </header>
+
+      <section className="hero-card" aria-label={`Energy ${roundedNow}, ${nowBand}`}>
+        <Blob energy={nowLevel} size={220} />
+
+        <div className="energy-readout">
+          <span className="energy-number">{roundedNow}</span>
+          <span className="energy-band-pill">
+            <span className="energy-segments" aria-hidden="true">
+              {[0, 1, 2, 3, 4].map((idx) => (
+                <span
+                  key={idx}
+                  className="energy-seg"
+                  style={idx < segCount ? { background: BAND_COLOR[nowBand] } : undefined}
+                />
+              ))}
+            </span>
+            <span>{nowBand}</span>
+          </span>
+        </div>
+      </section>
+
+      <section className="section-card" aria-label="7-day forecast">
+        <h2 className="section-label">this week (end of day)</h2>
+        <div className="week-strip">
+          {WEEK_LABELS.map((dayName, i) => {
+            const val = Math.round(ends[i] ?? 80);
+            const b = band(ends[i] ?? 80);
+            return (
+              <div
+                key={dayName}
+                className={`day-capsule${i === 0 ? " is-today" : ""}`}
+                aria-label={`${dayName} ${val} percent, ${b}`}
+              >
+                <span className="day-label">{dayName}</span>
+                <span className="day-bar" style={{ background: BAND_COLOR[b] }} />
+                <span className="day-val">{val}</span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <p className="learned-line">
+        learned: <strong>{label(topType)}</strong> drains you <strong>{topVal.toFixed(1)}x</strong>
+      </p>
+
+      {todayEvents.length > 0 && (
+        <section className="section-card" aria-label="today schedule">
+          <h2 className="section-label">friday schedule</h2>
+          <div className="event-list">
+            {todayEvents.map((ev) => (
+              <div key={ev.id} className="event-row">
+                <div>
+                  <div className="event-title">{ev.title}</div>
+                  <div className="event-meta">{label(ev.type)}</div>
+                </div>
+                <span className="event-time">
+                  {formatTime(ev.start)}-{formatTime(ev.end)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <button type="button" className="fab-ask" onClick={onOpenAsk}>
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+        ask
+      </button>
+    </main>
+  );
+}
