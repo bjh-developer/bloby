@@ -40,14 +40,6 @@ const POKE_REACTIONS: Array<{ face: BlobFace; line: (energy: number) => string }
 
 let greetedThisLoad = false;
 
-function hasSeenWeek(): boolean {
-  try {
-    return window.localStorage.getItem("bloby_seen_week") === "1";
-  } catch {
-    return false;
-  }
-}
-
 const MOOD_GLOW: Record<EnergyBand, string> = {
   empty: "#ffd6c4",
   low: "#ffd6c4",
@@ -73,7 +65,6 @@ export default function Home({ onOpenSettings, onOpenAsk, onOpenWeek }: HomeProp
   const [pokeId, setPokeId] = useState(0);
   const [pokeFace, setPokeFace] = useState<BlobFace | undefined>(undefined);
   const [speechBubble, setSpeechBubble] = useState<string | null>(null);
-  const [seenWeek, setSeenWeek] = useState<boolean>(hasSeenWeek);
 
   const cleanupSpeechRef = useRef<(() => void) | null>(null);
   const faceTimerRef = useRef<number | null>(null);
@@ -154,12 +145,6 @@ export default function Home({ onOpenSettings, onOpenAsk, onOpenWeek }: HomeProp
   };
 
   const handleOpenWeek = () => {
-    try {
-      window.localStorage.setItem("bloby_seen_week", "1");
-    } catch {
-      // ignore storage errors
-    }
-    setSeenWeek(true);
     onOpenWeek?.();
   };
 
@@ -234,11 +219,24 @@ export default function Home({ onOpenSettings, onOpenAsk, onOpenWeek }: HomeProp
             aria-label="see this week"
           >
             <span className="energy-number">{roundedNow}</span>
-            <span className="score-sub">left now</span>
-            <span className="score-mood">{nowBand}</span>
+            <span className="score-sub">left now · {nowBand}</span>
+            <span className="score-week-cue">
+              <span>this week</span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </span>
           </button>
-
-          {!seenWeek && <span className="week-hint">tap for your week</span>}
         </div>
       )}
 
