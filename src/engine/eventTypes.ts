@@ -1,4 +1,4 @@
-import type { CalEvent, EventType } from "../types";
+import type { CalEvent, EventType } from "../types.js";
 
 export const WEIGHT_PER_HOUR: Record<EventType, number> = {
   focus: 4,
