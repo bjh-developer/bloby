@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CalEvent, EnergyBand, ParsedRequest, ReplyPack, Tone, Verdict, VerdictKind } from "../types";
 import { apiExplain } from "../api";
-import { cleanForSpeech, replayWavBlob, speakAuto } from "../audio";
+import { cleanForSpeech, primeAudioForAsyncPlay, replayWavBlob, speakAuto } from "../audio";
 import { band } from "../engine/energy";
 import { label } from "../engine/eventTypes";
 import { defaultTone } from "../engine/parse";
@@ -27,6 +27,26 @@ const VERDICT_META: Record<VerdictKind, { label: string; color: string }> = {
 
 const SHORT_DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 const SHORT_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"] as const;
+
+const GENERIC_REQUESTERS = new Set([
+  "",
+  "unknown",
+  "bro",
+  "friend",
+  "someone",
+  "them",
+  "user",
+  "person",
+  "sender",
+]);
+
+function getReplyHeading(requester: string): string {
+  const clean = requester.trim();
+  if (GENERIC_REQUESTERS.has(clean.toLowerCase())) {
+    return "your reply";
+  }
+  return `reply to ${clean}`;
+}
 
 function fmtTime24(mins: number): string {
   const h = Math.floor(mins / 60);
@@ -240,9 +260,20 @@ export default function VerdictScreen({
     });
   }, [blobyTalks, naturalSpeech]);
 
-  const replayVoice = () => {
-    if (!wavBlob) return;
-    replayWavBlob(wavBlob, setSpeaking);
+  const handleHearBloby = () => {
+    primeAudioForAsyncPlay();
+    if (wavBlob) {
+      replayWavBlob(wavBlob, setSpeaking);
+      return;
+    }
+    if (!audioLoading) {
+      speakAuto(naturalSpeech, {
+        onLoadingChange: setAudioLoading,
+        onSpeakingChange: setSpeaking,
+        onReadyBlob: setWavBlob,
+        queueOnGestureIfBlocked: false,
+      });
+    }
   };
 
   const activeReply = pack ? pack[tone] : "";
@@ -291,6 +322,7 @@ export default function VerdictScreen({
       : "normal weight";
 
   const cleanEffort = parsed.effortNote ? parsed.effortNote.trim().toLowerCase() : "";
+  const replyHeading = getReplyHeading(parsed.requester || "");
 
   return (
     <main className="app-shell">
@@ -303,16 +335,36 @@ export default function VerdictScreen({
         <span className="event-time">{topDateLine}</span>
       </header>
 
-      <section className="hero-card">
+      <div className="verdict-mascot-top">
         <Blob
           energy={verdict.projectedEnd}
           reaction={verdict.kind}
           reactionId={reactionId}
           talking={speaking}
-          size={190}
+          size={180}
         />
 
-        <div className="verdict-pill" style={{ background: meta.color }}>
+        <div className="verdict-bubble" aria-live="polite">
+          <p className="verdict-bubble-text">
+            {pack ? pack.reason : replyError ? "bloby is napping" : "thinking of what to say…"}
+          </p>
+          <button
+            type="button"
+            className={`bubble-speak-btn${speaking ? " is-speaking" : ""}`}
+            onClick={handleHearBloby}
+            aria-label="hear bloby"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <section className="hero-card" style={{ marginTop: 16 }}>
+        <div className="verdict-pill" style={{ background: meta.color, marginTop: 0 }}>
           <VerdictIcon kind={verdict.kind} />
           <span className="verdict-pill-text">{bannerLabel}</span>
         </div>
@@ -381,34 +433,14 @@ export default function VerdictScreen({
       </section>
 
       <section className="section-card">
-        <div className="reason-header">
-          <h2 className="section-label" style={{ marginBottom: 0 }}>
-            reply to {parsed.requester || "them"}
-          </h2>
-          {(audioLoading || wavBlob) && (
-            <button
-              type="button"
-              className="speak-btn"
-              disabled={!wavBlob}
-              onClick={replayVoice}
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-              </svg>
-              <span>
-                {audioLoading ? "warming voice…" : speaking ? "speaking…" : "replay"}
-              </span>
-            </button>
-          )}
-        </div>
+        <h2 className="section-label">{replyHeading}</h2>
 
         {!pack && !replyError && (
           <p className="reply-placeholder">writing replies…</p>
         )}
 
         {replyError && (
-          <div className="stack-12" style={{ marginTop: 12 }}>
+          <div className="stack-12">
             <p className="reply-placeholder">bloby is napping. couldn't write replies.</p>
             <button
               type="button"
@@ -421,9 +453,7 @@ export default function VerdictScreen({
         )}
 
         {pack && (
-          <div className="reply-fade stack-12" style={{ marginTop: 12 }}>
-            <p className="bloby-reason">{pack.reason}</p>
-
+          <div className="reply-fade stack-12">
             <div className="tone-tabs" role="tablist" aria-label="reply tone">
               {(["polite", "firm", "singlish"] as Tone[]).map((t) => (
                 <button
