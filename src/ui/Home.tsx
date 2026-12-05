@@ -77,10 +77,10 @@ const POKE_REACTIONS: Array<{ face: BlobFace; line: (energy: number) => string }
 ];
 
 const VERDICT_META: Record<VerdictKind, { label: string; color: string }> = {
-  accept: { label: "accept", color: "var(--verdict-accept)" },
-  counter: { label: "counter-offer", color: "var(--verdict-counter)" },
-  swap: { label: "yes, if you skip", color: "var(--verdict-swap)" },
-  decline: { label: "decline", color: "var(--verdict-decline)" },
+  accept: { label: "yes", color: "var(--verdict-accept)" },
+  counter: { label: "counter", color: "var(--verdict-counter)" },
+  swap: { label: "swap", color: "var(--verdict-swap)" },
+  decline: { label: "no", color: "var(--verdict-decline)" },
 };
 
 const SHORT_DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
@@ -656,10 +656,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
 
   // Verdict derived strings
   const verdictMeta = verdict ? VERDICT_META[verdict.kind] : null;
-  const bannerLabel =
-    verdict && verdict.kind === "swap" && verdict.drop
-      ? `yes, if you skip ${verdict.drop.title}`
-      : verdictMeta?.label ?? "";
+  const bannerLabel = verdictMeta?.label ?? "";
 
   const dateMeta = activeResult ? parseDateMeta(activeResult.askEvent.date) : null;
   const topDateLine =
@@ -703,47 +700,29 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
       className={isVerdict ? "home-shell is-verdict" : "home-shell"}
       style={{ "--mood-glow": MOOD_GLOW[displayBand] } as CSSProperties}
     >
-      {isVerdict ? (
-        <div className="verdict-top-bar">
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => returnHome(false)}
-            aria-label="back to today"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="15 18 9 12 15 6" />
-            </svg>
-          </button>
-          <span className="event-time">{topDateLine}</span>
-        </div>
-      ) : (
-        <>
-          {!calendarName && <span className="demo-pill">demo week</span>}
-          <button
-            type="button"
-            className="icon-btn home-gear"
-            onClick={onOpenSettings}
-            aria-label="open settings"
-          >
-            <svg
-              width="22"
-              height="22"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-            </svg>
-          </button>
-        </>
-      )}
+      {!calendarName && <span className="demo-pill">demo week</span>}
+      <button
+        type="button"
+        className="icon-btn home-gear"
+        onClick={onOpenSettings}
+        aria-label="open settings"
+      >
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      </button>
 
-      {calendarError && !isVerdict && (
+      {calendarError && (
         <div className="home-toast" role="status">
           <span>{calendarError}</span>
           <button type="button" className="toast-dismiss" onClick={handleRetryCalendar}>
@@ -753,7 +732,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
       )}
 
       <div className={isVerdict ? "home-center is-verdict" : "home-center"}>
-        <div className="home-blob-stage">
+        <div className={isVerdict ? "home-blob-stage is-compact" : "home-blob-stage"}>
           {!isVerdict && pokeBubble && mode !== "thinking" && mode !== "napping" && (
             <p className="home-poke-bubble" role="status">
               {pokeBubble}
@@ -767,8 +746,7 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
             talking={blobSpeaking}
             pokeId={pokeId}
             onPoke={mode === "idle" || mode === "compose" ? handlePoke : undefined}
-            responsive={!isVerdict}
-            size={isVerdict ? 176 : 220}
+            responsive
           />
         </div>
 
@@ -866,13 +844,16 @@ export default function Home({ onOpenSettings, onOpenWeek }: HomeProps) {
               </button>
             </div>
 
-            <section className="hero-card" style={{ width: "100%" }}>
+            <div className="inline-verdict-badge-row">
               <div className="verdict-pill" style={{ background: verdictMeta.color, marginTop: 0 }}>
                 <VerdictIcon kind={verdict.kind} />
                 <span className="verdict-pill-text">{bannerLabel}</span>
               </div>
+              <span className="event-time">{topDateLine}</span>
+            </div>
 
-              <div className="verdict-bar-wrap" aria-label={`projected battery ${barBand}`}>
+            <section className="hero-card" style={{ width: "100%", padding: "16px" }}>
+              <div className="verdict-bar-wrap" style={{ marginTop: 0 }} aria-label={`projected battery ${barBand}`}>
                 <div className="verdict-bar-track">
                   <div
                     className="verdict-bar-fill"
