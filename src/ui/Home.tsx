@@ -1,4 +1,6 @@
+import { useEffect, useRef, useState } from "react";
 import type { BlobFace, EnergyBand, EventType } from "../types";
+import { installAudioUnlock, primeAudioForAsyncPlay, speakAuto } from "../audio";
 import { band } from "../engine/energy";
 import { label } from "../engine/eventTypes";
 import { MIN_SKIPPABILITY } from "../engine/verdict";
@@ -40,8 +42,37 @@ function formatTime(mins: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
+const POKE_REACTIONS: Array<{ face: BlobFace; line: (energy: number) => string }> = [
+  {
+    face: "accept",
+    line: () => "hehe! eh ticklish lah!",
+  },
+  {
+    face: "counter",
+    line: () => "yo, poke me for what? got someone asking for a favour ah?",
+  },
+  {
+    face: "swap",
+    line: () => "oi, gentle lah, i'm a soft blob!",
+  },
+  {
+    face: "full",
+    line: (energy) =>
+      energy >= 60
+        ? "your battery is still good, don't waste it poking me!"
+        : "eh battery getting low already, let me rest lah!",
+  },
+  {
+    face: "decline",
+    line: () => "okay okay, too many pokes, sunglasses on.",
+  },
+];
+
+let greetedThisLoad = false;
+
 export default function Home({ onOpenSettings, onOpenAsk }: HomeProps) {
   const {
+    blobyTalks,
     calendarName,
     calendarLoading,
     calendarError,
@@ -55,9 +86,67 @@ export default function Home({ onOpenSettings, onOpenAsk }: HomeProps) {
     lastCheckInDelta,
   } = useStore();
 
+  const [blobSpeaking, setBlobSpeaking] = useState(false);
+  const [pokeCount, setPokeCount] = useState(0);
+  const [pokeId, setPokeId] = useState(0);
+  const [pokeFace, setPokeFace] = useState<BlobFace | undefined>(undefined);
+  const [speechBubble, setSpeechBubble] = useState<string | null>(null);
+  const cleanupSpeechRef = useRef<(() => void) | null>(null);
+  const faceTimerRef = useRef<number | null>(null);
+  const bubbleTimerRef = useRef<number | null>(null);
+
   const nowLevel = levelNow();
   const roundedNow = Math.round(nowLevel);
   const nowBand = band(nowLevel);
+
+  useEffect(() => {
+    installAudioUnlock();
+    if (greetedThisLoad || !blobyTalks) return;
+    greetedThisLoad = true;
+
+    const greeting =
+      roundedNow >= 60
+        ? `eh hello! bloby here. your battery is at ${roundedNow} percent today, looking pretty good lah. tell me if anyone asks for your time!`
+        : `hello! bloby here. your battery is at ${roundedNow} percent right now, take it easy today ah.`;
+
+    cleanupSpeechRef.current = speakAuto(greeting, {
+      onSpeakingChange: setBlobSpeaking,
+      queueOnGestureIfBlocked: true,
+    });
+
+    return () => {
+      cleanupSpeechRef.current?.();
+      cleanupSpeechRef.current = null;
+      if (faceTimerRef.current) window.clearTimeout(faceTimerRef.current);
+      if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
+    };
+  }, [blobyTalks, roundedNow]);
+
+  const handlePoke = () => {
+    primeAudioForAsyncPlay();
+    const idx = pokeCount % POKE_REACTIONS.length;
+    const reaction = POKE_REACTIONS[idx];
+    const line = reaction.line(roundedNow);
+
+    setPokeCount((c) => c + 1);
+    setPokeId((id) => id + 1);
+    setPokeFace(reaction.face);
+    setSpeechBubble(line);
+
+    if (faceTimerRef.current) window.clearTimeout(faceTimerRef.current);
+    faceTimerRef.current = window.setTimeout(() => setPokeFace(undefined), 1800);
+
+    if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
+    bubbleTimerRef.current = window.setTimeout(() => setSpeechBubble(null), 4000);
+
+    if (blobyTalks) {
+      cleanupSpeechRef.current?.();
+      cleanupSpeechRef.current = speakAuto(line, {
+        onSpeakingChange: setBlobSpeaking,
+        queueOnGestureIfBlocked: false,
+      });
+    }
+  };
   const segCount = BAND_SEGMENTS[nowBand];
   const ends = weekForecast();
   const todayEvents = currentWeek()[0] ?? [];
@@ -124,7 +213,22 @@ export default function Home({ onOpenSettings, onOpenAsk }: HomeProps) {
           </div>
         ) : (
           <>
-            <Blob energy={nowLevel} size={220} />
+            {speechBubble && (
+              <p className="blob-bubble" role="status">
+                {speechBubble}
+              </p>
+            )}
+
+            <Blob
+              energy={nowLevel}
+              face={pokeFace}
+              talking={blobSpeaking}
+              pokeId={pokeId}
+              onPoke={handlePoke}
+              size={220}
+            />
+
+            {pokeCount === 0 && <p className="poke-hint">tap bloby to poke</p>}
 
             <div className="energy-readout">
               <span className="energy-number">{roundedNow}</span>

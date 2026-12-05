@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { CalEvent, ParsedRequest, ReplyPack, Tone, VerdictKind } from "../types";
-import { apiExplain, apiSpeak } from "../api";
+import { useEffect, useMemo, useState } from "react";
+import type { CalEvent, ParsedRequest, ReplyPack, Tone, Verdict, VerdictKind } from "../types";
+import { apiExplain } from "../api";
+import { cleanForSpeech, replayWavBlob, speakAuto } from "../audio";
 import { label } from "../engine/eventTypes";
 import { defaultTone } from "../engine/parse";
 import { decide, MIN_SKIPPABILITY } from "../engine/verdict";
@@ -16,11 +17,48 @@ interface VerdictScreenProps {
   onAskAnother: () => void;
 }
 
-const VERDICT_META: Record<VerdictKind, { label: string; color: string; speechLead: string }> = {
-  accept: { label: "accept", color: "var(--verdict-accept)", speechLead: "can lah. " },
-  counter: { label: "counter-offer", color: "var(--verdict-counter)", speechLead: "half can lah. " },
-  swap: { label: "yes, if you skip", color: "var(--verdict-swap)", speechLead: "swap lah. " },
-  decline: { label: "decline", color: "var(--verdict-decline)", speechLead: "better skip lah. " },
+function fmtSpokenTime(mins: number): string {
+  const h24 = Math.floor(mins / 60);
+  const m = mins % 60;
+  const period = h24 >= 12 ? "pm" : "am";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  if (m === 0) return `${h12} ${period}`;
+  return `${h12}:${String(m).padStart(2, "0")} ${period}`;
+}
+
+function buildNaturalVerdictSpeech(
+  verdict: Verdict,
+  parsed: ParsedRequest,
+  askEvent: CalEvent
+): string {
+  const who = cleanForSpeech(parsed.requester || "");
+  const toWho = who && who.toLowerCase() !== "unknown" ? ` to ${who}` : "";
+  const proj = Math.round(verdict.projectedEnd);
+  const full = Math.round(verdict.fullEnd);
+
+  if (verdict.kind === "accept") {
+    return `steady lah, you can say yes${toWho}! your battery still ends the day comfy at ${proj} percent.`;
+  }
+  if (verdict.kind === "swap" && verdict.drop) {
+    const dropTitle = cleanForSpeech(verdict.drop.title);
+    return `hmm, say yes${toWho}, just quietly skip ${dropTitle} lah. doing both drops you to ${full} percent, swapping keeps you at ${proj} percent.`;
+  }
+  if (verdict.kind === "counter" && verdict.counterEnd !== null) {
+    const slot = `${fmtSpokenTime(askEvent.start)} to ${fmtSpokenTime(verdict.counterEnd)}`;
+    return `wah the full ask is quite heavy lah. counter${toWho} with ${slot} instead, so your battery stays at ${proj} percent.`;
+  }
+  if (verdict.clashes.length > 0) {
+    const clashName = cleanForSpeech(verdict.clashes[0].title);
+    return `better say no${toWho} lah, this one clashes with ${clashName}.`;
+  }
+  return `wah better say no${toWho} this time lah, taking this on wipes your battery down to ${full} percent.`;
+}
+
+const VERDICT_META: Record<VerdictKind, { label: string; color: string }> = {
+  accept: { label: "accept", color: "var(--verdict-accept)" },
+  counter: { label: "counter-offer", color: "var(--verdict-counter)" },
+  swap: { label: "yes, if you skip", color: "var(--verdict-swap)" },
+  decline: { label: "decline", color: "var(--verdict-decline)" },
 };
 
 function fmtTime(mins: number): string {
@@ -96,10 +134,9 @@ export default function VerdictScreen({
   const [retryCount, setRetryCount] = useState(0);
   const [copied, setCopied] = useState(false);
   const [reactionId] = useState(() => Date.now());
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [wavBlob, setWavBlob] = useState<Blob | null>(null);
   const [audioLoading, setAudioLoading] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const audioElRef = useRef<HTMLAudioElement | null>(null);
 
   const counterSlot =
     verdict.counterEnd !== null ? `${fmtTime(askEvent.start)}-${fmtTime(verdict.counterEnd)}` : undefined;
@@ -143,62 +180,26 @@ export default function VerdictScreen({
     retryCount,
   ]);
 
-  // Fetch and play Bloby's TTS voice when reply pack arrives
+  // Speak the verdict automatically right when the verdict arrives (parallel with /api/explain)
+  const naturalSpeech = useMemo(
+    () => buildNaturalVerdictSpeech(verdict, parsed, askEvent),
+    [verdict, parsed, askEvent]
+  );
+
   useEffect(() => {
-    if (!pack || !blobyTalks) return;
-    let cancelled = false;
-    let createdUrl: string | null = null;
-
-    const spokenText = VERDICT_META[verdict.kind].speechLead + pack.reason;
-    setAudioLoading(true);
-
-    apiSpeak(spokenText)
-      .then((wavBlob) => {
-        if (cancelled) return;
-        setAudioLoading(false);
-        createdUrl = URL.createObjectURL(wavBlob);
-        setAudioUrl(createdUrl);
-
-        const el = new Audio(createdUrl);
-        audioElRef.current = el;
-        el.onplay = () => setSpeaking(true);
-        el.onended = () => setSpeaking(false);
-        el.onerror = () => setSpeaking(false);
-        el.play().catch(() => {
-          setSpeaking(false);
-        });
-      })
-      .catch(() => {
-        if (!cancelled) setAudioLoading(false);
-        // Stay silent if TTS fails; text stays on screen
-      });
-
-    return () => {
-      cancelled = true;
-      if (audioElRef.current) {
-        audioElRef.current.pause();
-        audioElRef.current = null;
-      }
-      if (createdUrl) {
-        URL.revokeObjectURL(createdUrl);
-      }
-      setAudioUrl(null);
-      setAudioLoading(false);
-      setSpeaking(false);
-    };
-  }, [pack, blobyTalks, verdict.kind]);
+    if (!blobyTalks) return;
+    setWavBlob(null);
+    return speakAuto(naturalSpeech, {
+      onLoadingChange: setAudioLoading,
+      onSpeakingChange: setSpeaking,
+      onReadyBlob: setWavBlob,
+      queueOnGestureIfBlocked: false,
+    });
+  }, [blobyTalks, naturalSpeech]);
 
   const replayVoice = () => {
-    if (!audioUrl) return;
-    if (audioElRef.current) {
-      audioElRef.current.pause();
-    }
-    const el = new Audio(audioUrl);
-    audioElRef.current = el;
-    el.onplay = () => setSpeaking(true);
-    el.onended = () => setSpeaking(false);
-    el.onerror = () => setSpeaking(false);
-    el.play().catch(() => setSpeaking(false));
+    if (!wavBlob) return;
+    replayWavBlob(wavBlob, setSpeaking);
   };
 
   const activeReply = pack ? pack[tone] : "";
@@ -246,6 +247,7 @@ export default function VerdictScreen({
           energy={verdict.projectedEnd}
           reaction={verdict.kind}
           reactionId={reactionId}
+          talking={speaking}
           size={190}
         />
 
@@ -324,11 +326,11 @@ export default function VerdictScreen({
           <h2 className="section-label" style={{ marginBottom: 0 }}>
             reply to {parsed.requester || "them"}
           </h2>
-          {(audioLoading || audioUrl) && (
+          {(audioLoading || wavBlob) && (
             <button
               type="button"
               className="speak-btn"
-              disabled={!audioUrl}
+              disabled={!wavBlob}
               onClick={replayVoice}
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -336,7 +338,7 @@ export default function VerdictScreen({
                 <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
               </svg>
               <span>
-                {audioLoading ? "warming voice…" : speaking ? "speaking…" : "hear bloby"}
+                {audioLoading ? "warming voice…" : speaking ? "speaking…" : "replay"}
               </span>
             </button>
           )}

@@ -1,6 +1,12 @@
-import { useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent } from "react";
 import type { CalEvent, ParsedRequest } from "../types";
 import { apiRead, type MediaPart } from "../api";
+import {
+  reprimeAudioForLoudspeaker,
+  resetAudioAfterMic,
+  setAutoAudioSession,
+  stopSpeaking,
+} from "../audio";
 import { toCalEvent } from "../engine/parse";
 import { useStore } from "../store";
 import Blob from "./Blob";
@@ -93,6 +99,35 @@ export default function AskSheet({ onClose, onResult }: AskSheetProps) {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
+  const pressingRef = useRef<boolean>(false);
+
+  const cleanupMicStream = () => {
+    if (streamRef.current) {
+      const stream = streamRef.current;
+      stream.getTracks().forEach((t) => {
+        t.enabled = false;
+        t.stop();
+        stream.removeTrack(t);
+      });
+      streamRef.current = null;
+    }
+    recorderRef.current = null;
+    resetAudioAfterMic();
+  };
+
+  useEffect(() => {
+    return () => {
+      pressingRef.current = false;
+      if (recorderRef.current && recorderRef.current.state !== "inactive") {
+        try {
+          recorderRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+      cleanupMicStream();
+    };
+  }, []);
 
   const handleFiles = async (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -123,15 +158,34 @@ export default function AskSheet({ onClose, onResult }: AskSheetProps) {
     }
   };
 
-  const startRecording = async () => {
+  const startRecording = async (e: PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
     if (recording) return;
+    pressingRef.current = true;
+    stopSpeaking();
     setMicNote(null);
+
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      pressingRef.current = false;
       setMicNote("mic recording not supported here; use voice note upload");
       return;
     }
     try {
+      setAutoAudioSession();
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+      // If the user already released while permission or stream startup was pending, release immediately
+      if (!pressingRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        resetAudioAfterMic();
+        return;
+      }
+
       streamRef.current = stream;
       const recorder = new MediaRecorder(stream);
       recorderRef.current = recorder;
@@ -146,9 +200,7 @@ export default function AskSheet({ onClose, onResult }: AskSheetProps) {
       recorder.onstop = async () => {
         const mimeType = recorder.mimeType || "audio/mp4";
         const recordedBlob = new window.Blob(chunksRef.current, { type: mimeType });
-        stream.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
-        recorderRef.current = null;
+        cleanupMicStream();
         setRecording(false);
 
         if (recordedBlob.size === 0) return;
@@ -163,11 +215,14 @@ export default function AskSheet({ onClose, onResult }: AskSheetProps) {
       recorder.start();
       setRecording(true);
     } catch {
+      pressingRef.current = false;
+      cleanupMicStream();
       setMicNote("mic blocked; use voice note upload instead");
     }
   };
 
   const stopRecording = () => {
+    pressingRef.current = false;
     if (recorderRef.current && recorderRef.current.state !== "inactive") {
       recorderRef.current.stop();
     }
@@ -181,6 +236,8 @@ export default function AskSheet({ onClose, onResult }: AskSheetProps) {
 
   const runRead = async () => {
     if (images.length === 0 && !audio && !text.trim()) return;
+    // Create and bless a fresh <audio> element synchronously inside the "check" tap after mic teardown
+    reprimeAudioForLoudspeaker();
     setPhase("reading");
     try {
       const result = await apiRead({
@@ -210,6 +267,7 @@ export default function AskSheet({ onClose, onResult }: AskSheetProps) {
 
   const handleConfirmPick = () => {
     if (!parsed || !pickedDate || !pickedTime) return;
+    reprimeAudioForLoudspeaker();
     const updated: ParsedRequest = {
       ...parsed,
       dateISO: pickedDate,
@@ -387,7 +445,6 @@ export default function AskSheet({ onClose, onResult }: AskSheetProps) {
                   className={`audio-btn${recording ? " is-recording" : ""}`}
                   onPointerDown={startRecording}
                   onPointerUp={stopRecording}
-                  onPointerLeave={stopRecording}
                   onPointerCancel={stopRecording}
                 >
                   <svg

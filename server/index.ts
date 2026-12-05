@@ -15,9 +15,9 @@ app.get("/api/health", (_req, res) => {
   res.json({ ok: true });
 });
 
-// Per-IP rate limit on /api/*: 30 requests per 10 minutes
+// Per-IP rate limit on /api/*: 60 requests per 10 minutes
 const RATE_WINDOW_MS = 10 * 60 * 1000;
-const RATE_MAX = 30;
+const RATE_MAX = 60;
 const rateHits = new Map<string, number[]>();
 
 function apiRateLimit(req: Request, res: Response, next: NextFunction): void {

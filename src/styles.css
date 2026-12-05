@@ -835,3 +835,103 @@ button {
   color: var(--text);
   font-weight: 700;
 }
+
+.blob-poke-btn {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.blob-breathe {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: blobBreathe 3.4s ease-in-out infinite;
+}
+
+.blob-squish {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: blobSquish 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.blob-talk {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: blobTalkBounce 0.36s ease-in-out infinite alternate;
+}
+
+.blob-mouth-talk {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mouthTalk 0.2s ease-in-out infinite alternate;
+}
+
+@keyframes blobBreathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(0.985, 1.028);
+  }
+}
+
+@keyframes blobSquish {
+  0% {
+    transform: scale(1, 1);
+  }
+  28% {
+    transform: scale(1.14, 0.82);
+  }
+  62% {
+    transform: scale(0.93, 1.08);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+@keyframes blobTalkBounce {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes mouthTalk {
+  from {
+    transform: translateY(0) scaleY(0.45);
+  }
+  to {
+    transform: translateY(1.5px) scaleY(1);
+  }
+}
+
+.blob-bubble {
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--font-rounded);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  margin-bottom: 4px;
+  animation: fadeIn 0.2s ease-out;
+}
+
+.poke-hint {
+  font-size: 12px;
+  color: var(--text2);
+  margin-top: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blob-breathe,
+  .blob-squish,
+  .blob-talk,
+  .blob-mouth-talk {
+    animation: none;
+  }
+}

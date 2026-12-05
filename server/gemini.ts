@@ -367,6 +367,9 @@ async function createSpeechInteraction(
   return Buffer.from(part.data, "base64");
 }
 
+const ttsCache = new Map<string, Buffer>();
+const TTS_CACHE_MAX = 32;
+
 export async function speakText(text: string): Promise<Buffer> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -379,9 +382,15 @@ export async function speakText(text: string): Promise<Buffer> {
 
   const primaryVoice = getTtsVoice();
   const fallbackVoice = getTtsFallbackVoice();
+  const cacheKey = `${primaryVoice}::${clean}`;
+  const hit = ttsCache.get(cacheKey);
+  if (hit) {
+    return hit;
+  }
 
+  let wav: Buffer;
   try {
-    return await createSpeechInteraction(
+    wav = await createSpeechInteraction(
       apiKey,
       clean,
       primaryVoice,
@@ -390,11 +399,19 @@ export async function speakText(text: string): Promise<Buffer> {
   } catch {
     if (fallbackVoice && fallbackVoice !== primaryVoice) {
       try {
-        return await createSpeechInteraction(apiKey, clean, fallbackVoice, "upbeat");
+        wav = await createSpeechInteraction(apiKey, clean, fallbackVoice, "upbeat");
       } catch {
         throw new NappingError("tts failed");
       }
+    } else {
+      throw new NappingError("tts failed");
     }
-    throw new NappingError("tts failed");
   }
+
+  if (ttsCache.size >= TTS_CACHE_MAX) {
+    const oldest = ttsCache.keys().next().value;
+    if (oldest) ttsCache.delete(oldest);
+  }
+  ttsCache.set(cacheKey, wav);
+  return wav;
 }

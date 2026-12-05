@@ -7,15 +7,39 @@ interface BlobProps {
   face?: BlobFace;
   reaction?: VerdictKind;
   reactionId?: number;
+  talking?: boolean;
+  pokeId?: number;
+  onPoke?: () => void;
   size?: number;
 }
 
-export default function Blob({ energy, face, reaction, reactionId, size = 220 }: BlobProps) {
+export default function Blob({
+  energy,
+  face,
+  reaction,
+  reactionId,
+  talking = false,
+  pokeId = 0,
+  onPoke,
+  size = 220,
+}: BlobProps) {
   const clipId = useId();
   const [activeReaction, setActiveReaction] = useState<VerdictKind | null>(null);
   const [blinking, setBlinking] = useState(false);
+  const [squishing, setSquishing] = useState(false);
 
   const clamped = Math.max(0, Math.min(100, energy));
+
+  useEffect(() => {
+    if (!pokeId) return;
+    setSquishing(false);
+    const raf = window.requestAnimationFrame(() => setSquishing(true));
+    const timer = window.setTimeout(() => setSquishing(false), 460);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [pokeId]);
 
   useEffect(() => {
     if (!reaction || reactionId === undefined) return;
@@ -75,25 +99,32 @@ export default function Blob({ energy, face, reaction, reactionId, size = 220 }:
   const eyeSpread = Math.min(24, rx * 0.36);
   const mouthY = cy + ry * 0.28;
 
-  return (
-    <div className="blob-wrap">
-      <svg
-        width={size}
-        height={Math.round(size * 0.86)}
-        viewBox="0 0 220 190"
-        role="img"
-        aria-label={`Bloby, ${currentFace}, battery ${Math.round(clamped)} percent`}
-      >
-        <defs>
-          <clipPath id={clipId}>
-            <ellipse cx={cx} cy={cy} rx={rx} ry={ry} />
-          </clipPath>
-        </defs>
+  const bodyAnimClass = isHopping
+    ? "blob-hop"
+    : squishing
+    ? "blob-squish"
+    : talking
+    ? "blob-talk"
+    : "blob-breathe";
 
-        {/* Ground shadow */}
-        <ellipse cx={cx} cy={170} rx={rx * 0.86} ry={8} fill="rgba(43, 34, 51, 0.12)" />
+  const svgEl = (
+    <svg
+      width={size}
+      height={Math.round(size * 0.86)}
+      viewBox="0 0 220 190"
+      role="img"
+      aria-label={`Bloby, ${currentFace}, battery ${Math.round(clamped)} percent`}
+    >
+      <defs>
+        <clipPath id={clipId}>
+          <ellipse cx={cx} cy={cy} rx={rx} ry={ry} />
+        </clipPath>
+      </defs>
 
-        <g className={isHopping ? "blob-hop" : undefined}>
+      {/* Ground shadow */}
+      <ellipse cx={cx} cy={170} rx={rx * 0.86} ry={8} fill="rgba(43, 34, 51, 0.12)" />
+
+      <g className={bodyAnimClass}>
           {/* Little arms */}
           <path
             d={`M ${cx - rx + 4} ${cy + ry * 0.25} Q ${cx - rx - 10} ${cy + ry * 0.48} ${cx - rx + 2} ${cy + ry * 0.55}`}
@@ -262,7 +293,16 @@ export default function Blob({ energy, face, reaction, reactionId, size = 220 }:
           )}
 
           {/* Mouth */}
-          {currentFace === "full" || currentFace === "accept" ? (
+          {talking ? (
+            <ellipse
+              className="blob-mouth-talk"
+              cx={cx}
+              cy={mouthY + 2}
+              rx={6.5}
+              ry={5.5}
+              fill="var(--mascot-ink)"
+            />
+          ) : currentFace === "full" || currentFace === "accept" ? (
             <g>
               <path
                 d={`M ${cx - 12} ${mouthY - 2} Q ${cx} ${mouthY + 18} ${cx + 12} ${mouthY - 2} Z`}
@@ -344,6 +384,20 @@ export default function Blob({ energy, face, reaction, reactionId, size = 220 }:
           </text>
         )}
       </svg>
-    </div>
   );
+
+  if (onPoke) {
+    return (
+      <button
+        type="button"
+        className="blob-wrap blob-poke-btn"
+        onClick={onPoke}
+        aria-label={`Poke Bloby, ${currentFace}, battery ${Math.round(clamped)} percent`}
+      >
+        {svgEl}
+      </button>
+    );
+  }
+
+  return <div className="blob-wrap">{svgEl}</div>;
 }
