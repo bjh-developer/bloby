@@ -11,6 +11,7 @@ interface BlobProps {
   pokeId?: number;
   onPoke?: () => void;
   size?: number;
+  responsive?: boolean;
 }
 
 export default function Blob({
@@ -22,6 +23,7 @@ export default function Blob({
   pokeId = 0,
   onPoke,
   size = 220,
+  responsive = false,
 }: BlobProps) {
   const clipId = useId();
   const [activeReaction, setActiveReaction] = useState<VerdictKind | null>(null);
@@ -109,8 +111,9 @@ export default function Blob({
 
   const svgEl = (
     <svg
-      width={size}
-      height={Math.round(size * 0.86)}
+      className={responsive ? "blob-svg-responsive" : undefined}
+      width={responsive ? undefined : size}
+      height={responsive ? undefined : Math.round(size * 0.86)}
       viewBox="0 0 220 190"
       role="img"
       aria-label={`Bloby, ${currentFace}, battery ${Math.round(clamped)} percent`}
